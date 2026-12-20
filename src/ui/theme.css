@@ -101,15 +101,27 @@ input[type="file"] { padding: 0.4rem; }
 .empty, .samples { color: var(--faded); }
 .note { border-block: 1px dashed var(--rule); padding-block: 0.6rem; }
 
-.hero { display: grid; gap: 2.5rem; align-items: center; grid-template-columns: minmax(0, 1fr); padding-block: 0.5rem 1rem; }
-@media (min-width: 56rem) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); min-height: min(36rem, calc(100svh - 9rem)); } .hero h1 { font-size: 3.1rem; } }
+body { overflow-x: clip; }
+main.wide { padding-top: 0; }
+/* Full-bleed carbon-blue security paper. The striped background is what shows without WebGL. */
+.hero { position: relative; isolation: isolate; display: grid; gap: 2.5rem; align-items: center; grid-template-columns: minmax(0, 1fr);
+  margin-inline: calc(50% - 50vw); padding: 3rem max(1.25rem, calc(50vw - 31.75rem)); color: #fff;
+  background: repeating-linear-gradient(172deg, #0d2452 0 33px, #1a3263 33px 34px); }
+.weave { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.hero .lead { color: #d3ddf5; }
+.hero a { color: #fff; }
+.hero .button { background: var(--sheet); border-color: var(--sheet); color: var(--carbon); }
+.hero .button:hover { background: #dfe6f6; }
+.hero :focus-visible { outline-color: #fff; }
+.receipt :focus-visible { outline-color: var(--carbon); }
+@media (min-width: 56rem) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); min-height: min(40rem, calc(100svh - 6rem)); } .hero h1 { font-size: 3rem; } }
 .copies { margin: 0; }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
-.tabs button { position: relative; color: var(--faded); background: transparent; border: 0; border-radius: 0; font-size: 0.95rem; padding-inline: 0.25rem; }
-.tabs button:hover { background: #e7ebf3; }
-.tabs button[aria-pressed="true"] { color: var(--carbon); }
-.marker { position: absolute; inset: auto 0 0; height: 3px; background: var(--carbon); }
-.receipt { background: var(--sheet); padding: 1.25rem 1.25rem 1.75rem; transition: background-color 0.28s, color 0.28s;
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; background: #0d2452; }
+.tabs button { position: relative; color: #d3ddf5; background: transparent; border: 0; border-radius: 0; font-size: 0.95rem; padding-inline: 0.25rem; }
+.tabs button:hover { background: #1b3670; }
+.tabs button[aria-pressed="true"] { color: #fff; }
+.marker { position: absolute; inset: auto 0 0; height: 3px; background: #fff; }
+.receipt { color: var(--ink); background: var(--sheet); padding: 1.25rem 1.25rem 1.75rem; transition: background-color 0.28s, color 0.28s;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
 .receipt.pink { background: var(--pink); }
 .receipt.yellow { background: var(--yellow); }
@@ -122,17 +134,37 @@ input[type="file"] { padding: 0.4rem; }
 .receipt dd { position: relative; margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
 .ink { position: absolute; inset: 0.1em -0.25em; background: var(--carbon); transform-origin: left; }
 .black .ink { background: #5873b8; }
-.reader-note { min-height: 3.2em; color: var(--faded); }
+.reader-note { min-height: 3.2em; color: #d3ddf5; background: #0d2452; padding: 0.4rem 0.6rem; margin-bottom: 0; }
 
 .route, .limits { margin-top: 4rem; }
 .route h2, .limits h2 { font-size: 1.5rem; text-wrap: balance; }
+.story { display: grid; gap: 2rem; align-items: start; }
 .track { position: relative; padding-inline-start: 1.5rem; }
 .thread { position: absolute; inset: 0.4rem auto 0.4rem 0; width: 3px; background: var(--carbon); transform-origin: top; }
 .steps { list-style: none; margin: 0; padding: 0; }
-.steps li { display: grid; gap: 0.75rem 2rem; align-items: center; padding-block: 1.75rem; border-bottom: 1px solid var(--rule); }
-@media (min-width: 48rem) { .steps li { grid-template-columns: minmax(0, 34rem) 1fr; } }
+.steps li { min-height: 45svh; display: flex; flex-direction: column; justify-content: center; max-width: 30rem; color: var(--faded); }
+.steps li[aria-current] { color: var(--ink); }
 .steps p { margin: 0; }
-.seal { justify-self: start; border: 3px double currentColor; border-radius: 4px; color: var(--carbon); font-weight: 750; padding: 0.25rem 0.75rem; rotate: -4deg; }
-.seal.open { color: var(--alarm); }
+.flow { position: sticky; top: 0.75rem; z-index: 1; margin: 0; padding: 1.25rem; color: #fff; background: #0d2452; }
+.rail { overflow: clip; height: 3.5rem; padding-inline: 2.75rem; background: linear-gradient(#5873b8 0 0) center / calc(100% - 5.5rem) 2px no-repeat; }
+.span { position: relative; height: 100%; }
+.carrier { position: absolute; inset: 0; pointer-events: none; }
+.token { position: absolute; left: 0; top: 50%; translate: -50% -50%; white-space: nowrap; background: var(--sheet); color: var(--carbon); font-weight: 750; font-size: 0.85rem; padding: 0.3rem 0.5rem; }
+.token.dark { background: #5873b8; color: #0d2452; }
+.stops { display: grid; grid-template-columns: repeat(3, 1fr); list-style: none; margin: 0 0 1rem; padding: 0; font-size: 0.85rem; color: #aebde0; }
+.stops li:nth-child(2) { text-align: center; }
+.stops li:last-child { text-align: end; }
+.stops li.here { color: #fff; font-weight: 750; }
+.flow dl { margin: 0; background: var(--sheet); color: var(--ink); padding: 0.75rem 1rem 1.25rem;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
+.flow-head { margin: 0 0 0.25rem; font-weight: 750; color: var(--carbon); }
+.flow dl div { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px dashed var(--rule); padding-block: 0.4rem; }
+.flow dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.flow dd.exposed { color: var(--alarm); }
+.flow dd.muted { color: var(--faded); }
+@media (min-width: 56rem) {
+  .story { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); gap: 4rem; }
+  .flow { order: 2; top: 5rem; }
+}
 .limits li { margin-bottom: 0.4rem; max-width: 46rem; }
 @media (prefers-reduced-motion: reduce) { .receipt { transition: none; } }

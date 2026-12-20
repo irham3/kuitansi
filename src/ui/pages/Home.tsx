@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Copies } from "../home/Copies";
 import { Route } from "../home/Route";
+import { Weave } from "../home/Weave";
 
 export default function Home() {
   const [reader, setReader] = useState<string>("client");
   return (
     <>
       <section className="hero">
+        <Weave />
         <div>
           <h1>Get paid on BNB Chain without handing over your wallet</h1>
           <p className="lead">
