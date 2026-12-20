@@ -4,6 +4,8 @@ Private invoices on BNB Chain: get paid without showing your wallet, and prove o
 
 "Kuitansi" is Indonesian for a receipt.
 
+**Live:** https://kuitansi-theta.vercel.app (BNB Chain mainnet, real funds, not audited)
+
 ## The problem
 
 Send someone your BNB address and they can read every coin you hold and everyone else who pays you. Freelancers and small studios do this every time they invoice.
