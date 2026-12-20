@@ -25,11 +25,14 @@ function Desk({ wallet }: { wallet: Connected }) {
   const [link, setLink] = useState("");
   const [notes, setNotes] = useState<Note[]>([]);
   const [to, setTo] = useState("");
+  const [looked, setLooked] = useState(false);
+  const [done, setDone] = useState("");
 
   const refresh = () =>
     task.run("Reading your notes", async () => {
       await wallet.session.discoverNotes();
       setNotes((await wallet.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
+      setLooked(true);
     });
 
   function createInvoice(form: FormData) {
@@ -70,7 +73,16 @@ function Desk({ wallet }: { wallet: Connected }) {
         <section className="panel">
           <p>Send this link to the person paying you.</p>
           <code className="wrap">{link}</code>
-          <button onClick={() => navigator.clipboard.writeText(link)}>Copy link</button>
+          <button
+            onClick={() =>
+              task.run("Copying", async () => {
+                await navigator.clipboard.writeText(link);
+                setDone("Link copied.");
+              })
+            }
+          >
+            Copy link
+          </button>
         </section>
       )}
 
@@ -79,6 +91,13 @@ function Desk({ wallet }: { wallet: Connected }) {
         <button onClick={refresh} disabled={!!task.busy}>
           Check for payments
         </button>
+        {notes.length === 0 && (
+          <p className="empty">
+            {looked
+              ? "No payments found yet. A payment appears here once it is on chain."
+              : "Payments to your invoices show up here, with a proof of income and a withdrawal for each."}
+          </p>
+        )}
         <ul className="rows">
           {notes.map((note) => (
             <li key={note.commitment}>
@@ -150,6 +169,7 @@ function Desk({ wallet }: { wallet: Connected }) {
             void task.run("Restoring", async () => {
               const file = form.get("file") as File;
               await wallet.session.importAccountSealed(JSON.parse(await file.text()), String(form.get("passphrase")));
+              setDone("Backup restored. Check for payments to see them.");
             })
           }
         >
@@ -167,6 +187,7 @@ function Desk({ wallet }: { wallet: Connected }) {
         </form>
       </section>
       <TaskStatus task={task} />
+      {done && !task.busy && !task.error && <p role="status">{done}</p>}
     </>
   );
 }

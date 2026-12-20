@@ -1,11 +1,12 @@
 import type { PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPublicClient, http } from "viem";
 import { bsc } from "viem/chains";
 import { decodeInvoice } from "../../core/invoice";
 import { receiptSchema, verifyReceipt, type Receipt, type Verdict } from "../../core/receipt";
+import { sampleReceipt } from "../../core/sample";
 import { BNB, COMMITMENTS_ABI } from "../../pool/bnb";
 import { endpoints } from "../../pool/config";
 import { Slip } from "../Slip";
@@ -35,10 +36,28 @@ async function check(receiptText: string, invoiceLink: string) {
   return { receipt, verdict };
 }
 
-export default function Verify() {
+const samples = {
+  real: "Sample made on a test copy of BNB Chain. The maths is real, but mainnet has never seen this note, so the last check should fail.",
+  forged: "The same sample with the amount raised a hundred times. The maths should catch it.",
+};
+
+export default function Verify({ sample }: { sample: string | null }) {
+  const which = sample === "real" || sample === "forged" ? sample : null;
   const task = useTask();
   const [result, setResult] = useState<{ receipt: Receipt; verdict: Verdict } | null>(null);
   const stamp = useRef<HTMLParagraphElement>(null);
+
+  const verify = (text: string, invoice: string) =>
+    task.run("Checking against BNB Chain", async () => {
+      setResult(null);
+      setResult(await check(text, invoice));
+    });
+
+  useEffect(() => {
+    if (which) void verify(JSON.stringify(sampleReceipt(which === "forged")), "");
+    // Runs once per sample: the page is keyed by it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useGSAP(
     () => {
@@ -56,12 +75,7 @@ export default function Verify() {
       <p>No wallet and no account. The maths runs on your device and one value is read from BNB Chain.</p>
       <form
         className="panel"
-        action={(form) =>
-          void task.run("Checking against BNB Chain", async () => {
-            setResult(null);
-            setResult(await check(await (form.get("receipt") as File).text(), String(form.get("invoice"))));
-          })
-        }
+        action={async (form) => verify(await (form.get("receipt") as File).text(), String(form.get("invoice")))}
       >
         <label>
           Receipt file
@@ -73,6 +87,11 @@ export default function Verify() {
         </label>
         <button disabled={!!task.busy}>Check receipt</button>
       </form>
+      <p className="samples">
+        No receipt at hand? <a href="#/verify?sample=real">Check a sample</a> or{" "}
+        <a href="#/verify?sample=forged">try a forged one</a>.
+      </p>
+      {which && <p className="note">{samples[which]}</p>}
       <TaskStatus task={task} />
       {result && (
         <>

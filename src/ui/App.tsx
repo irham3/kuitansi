@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import Home from "./pages/Home";
+import { toTop } from "./smooth";
 import { WalletContext, type Connected } from "./wallet";
 
 const Request = lazy(() => import("./pages/Request"));
@@ -21,10 +22,12 @@ export default function App() {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
   const [wallet, setWallet] = useState<Connected | null>(null);
   const [path = "", query = ""] = hash.split("?");
-  const code = new URLSearchParams(query).get("i") ?? "";
+  const params = new URLSearchParams(query);
+  const code = params.get("i") ?? "";
+  const sample = params.get("sample");
 
   useEffect(() => {
-    scrollTo(0, 0);
+    toTop();
   }, [path]);
 
   return (
@@ -43,14 +46,17 @@ export default function App() {
           </nav>
         </header>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.main key={path} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+          <motion.main className={path === "" || path === "#/" ? "wide" : undefined} key={path} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
             <Suspense fallback={<p className="status">Loading…</p>}>
-              {path === "#/request" ? <Request /> : path === "#/pay" ? <Pay key={code} code={code} /> : path === "#/verify" ? <Verify /> : <Home />}
+              {path === "#/request" ? <Request /> : path === "#/pay" ? <Pay key={code} code={code} /> : path === "#/verify" ? <Verify key={sample} sample={sample} /> : <Home />}
             </Suspense>
           </motion.main>
         </AnimatePresence>
         <footer>
-          <p>Built on Privacy Pools v2 by 0xbow. Runs on BNB Chain mainnet with real funds. Not audited.</p>
+          <p>
+            Built on Privacy Pools v2 by 0xbow. Runs on BNB Chain mainnet with real funds. Not audited.{" "}
+            <a href="https://github.com/irham3/kuitansi">Source code</a>
+          </p>
         </footer>
       </MotionConfig>
     </WalletContext.Provider>

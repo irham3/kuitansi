@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kuitansi-theta.vercel.app/sitemap.xml

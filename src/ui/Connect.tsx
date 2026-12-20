@@ -13,7 +13,12 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
   return (
     <section className="panel">
       <p>{why}</p>
-      {!wallet ? (
+      {!window.ethereum && !import.meta.env.DEV ? (
+        <p className="warn">
+          No wallet found in this browser. Open this page in a browser with a BNB Chain wallet, or{" "}
+          <a href="#/verify?sample=real">check a sample receipt</a>, which needs none.
+        </p>
+      ) : !wallet ? (
         <button onClick={() => task.run("Waiting for your wallet", async () => setWallet(await connect()))} disabled={!!task.busy}>
           Connect wallet
         </button>
