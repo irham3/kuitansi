@@ -31,7 +31,8 @@ void main() {
   float weave = 0.0;
   float row = floor(p.y / 34.0);
   for (float i = -1.0; i <= 1.0; i++) {
-    weave = max(weave, line(p.y - wave(p.x, row + i)));
+    // Plain pixel distance: a screen-space derivative would jump between rows.
+    weave = max(weave, 1.0 - smoothstep(0.0, 1.5, abs(p.y - wave(p.x, row + i))));
   }
   float strength = weave * 0.2;
 
@@ -112,7 +113,7 @@ export function Weave() {
       // Centre the pool behind the receipt: right of the text, or low on a phone.
       const wide = canvas.clientWidth >= 896;
       const radius = Math.min(canvas.width, canvas.height) * (wide ? 0.62 : 0.7);
-      gl.uniform3f(pool, canvas.width * (wide ? 0.72 : 0.5), canvas.height * (wide ? 0.5 : 0.76), radius);
+      gl.uniform3f(pool, canvas.width * (wide ? 0.66 : 0.5), canvas.height * (wide ? 0.5 : 0.76), radius);
       restart();
     });
     resize.observe(canvas);

@@ -8,21 +8,26 @@ const readers = [
   { id: "chain", tab: "Public", sheet: "black", sees: [], note: "The chain records that a transfer happened inside the pool, with no amount and no names." },
 ] as const;
 
-const lines = [
-  { id: "from", label: "Billed by", value: "Studio Ayu" },
-  { id: "for", label: "For", value: "Logo and brand sheet" },
-  { id: "amount", label: "Amount", value: "0.25 BNB" },
-  { id: "to", label: "Paid to wallet", value: "0x7a3f…c21e" },
-  { id: "tag", label: "Deposit tag", value: "0x0c97…e31d" },
-  { id: "payer", label: "Payer's wallet", value: "0x91be…04a7" },
-] as const;
+function Field({ label, value, shown }: { label: string; value: string; shown: boolean }) {
+  return (
+    <div className="field">
+      <dt>{label}</dt>
+      <dd>
+        <span aria-hidden={!shown}>{shown ? value : "0000000000"}</span>
+        <motion.span className="ink" initial={false} animate={{ scaleX: shown ? 0 : 1 }} transition={{ duration: 0.28, ease: "easeInOut" }} aria-hidden="true" />
+        {!shown && <span className="visually-hidden">hidden</span>}
+      </dd>
+    </div>
+  );
+}
 
 export function Copies({ reader, onRead }: { reader: string; onRead: (id: string) => void }) {
   const current = readers.find((r) => r.id === reader) ?? readers[0];
   const sees: readonly string[] = current.sees;
+  const has = (id: string) => sees.includes(id);
   return (
     <figure className="copies">
-      <div className="tabs" role="group" aria-label="Read the receipt as">
+      <div className="tabs" role="group" aria-label="Read the invoice as">
         {readers.map((r) => (
           <button key={r.id} type="button" aria-pressed={r.id === current.id} onClick={() => onRead(r.id)}>
             {r.tab}
@@ -32,24 +37,24 @@ export function Copies({ reader, onRead }: { reader: string; onRead: (id: string
       </div>
       <div className={`receipt ${current.sheet}`}>
         <p className="receipt-head">
-          <span>Kuitansi</span>
-          <span>Example</span>
+          <span>Invoice</span>
+          <small>Example, no. 0007</small>
         </p>
-        <dl>
-          {lines.map((line) => {
-            const shown = sees.includes(line.id);
-            return (
-              <div key={line.id}>
-                <dt>{line.label}</dt>
-                <dd>
-                  <span aria-hidden={!shown}>{shown ? line.value : "0000000000"}</span>
-                  <motion.span className="ink" initial={false} animate={{ scaleX: shown ? 0 : 1 }} transition={{ duration: 0.28, ease: "easeInOut" }} aria-hidden="true" />
-                  {!shown && <span className="visually-hidden">hidden</span>}
-                </dd>
-              </div>
-            );
-          })}
+        <dl className="parties">
+          <Field label="Billed by" value="Studio Ayu" shown={has("from")} />
+          <Field label="Paid to wallet" value="0x7a3f…c21e" shown={has("to")} />
+          <Field label="Payer's wallet" value="0x91be…04a7" shown={has("payer")} />
         </dl>
+        <dl className="items">
+          <Field label="For" value="Logo and brand sheet" shown={has("for")} />
+          <Field label="Amount" value="0.25 BNB" shown={has("amount")} />
+        </dl>
+        <dl className="foot">
+          <Field label="Deposit tag" value="0x0c97…e31d" shown={has("tag")} />
+        </dl>
+        <p className="paid-mark" aria-hidden="true">
+          Paid · lunas
+        </p>
       </div>
       <p className="reader-note" aria-live="polite">
         {current.note}

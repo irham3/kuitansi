@@ -114,14 +114,19 @@ main.wide { padding-top: 0; }
 .hero .button:hover { background: #dfe6f6; }
 .hero :focus-visible { outline-color: #fff; }
 .receipt :focus-visible { outline-color: var(--carbon); }
-@media (min-width: 56rem) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); min-height: min(40rem, calc(100svh - 6rem)); } .hero h1 { font-size: 3rem; } }
+/* Editorial spread: a narrow headline column, and the invoice laid large and slightly off square. */
+@media (min-width: 56rem) {
+  .hero { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 3.5rem; align-items: start; padding-block: 4rem 2rem; }
+  .hero h1 { font-size: 2.9rem; }
+  .receipt { rotate: 1.2deg; }
+}
 .copies { margin: 0; }
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; background: #0d2452; }
 .tabs button { position: relative; color: #d3ddf5; background: transparent; border: 0; border-radius: 0; font-size: 0.95rem; padding-inline: 0.25rem; }
 .tabs button:hover { background: #1b3670; }
 .tabs button[aria-pressed="true"] { color: #fff; }
 .marker { position: absolute; inset: auto 0 0; height: 3px; background: #fff; }
-.receipt { color: var(--ink); background: var(--sheet); padding: 1.25rem 1.25rem 1.75rem; transition: background-color 0.28s, color 0.28s;
+.receipt { position: relative; color: var(--ink); background: var(--sheet); padding: 1.5rem 1.5rem 2rem; transition: background-color 0.28s, color 0.28s;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
 .receipt.pink { background: var(--pink); }
 .receipt.yellow { background: var(--yellow); }
@@ -129,9 +134,18 @@ main.wide { padding-top: 0; }
 .receipt-head { display: flex; justify-content: space-between; margin: 0 0 0.5rem; color: var(--carbon); font-weight: 750; border-bottom: 3px double currentColor; padding-bottom: 0.4rem; }
 .black .receipt-head { color: #b9c9f2; }
 .receipt dl { margin: 0; }
-.receipt dl div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px dashed #8c919b80; padding-block: 0.55rem; }
-.receipt dt { font-size: 0.9rem; }
-.receipt dd { position: relative; margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+.receipt-head small { align-self: end; font-size: 0.85rem; font-weight: 400; }
+.receipt-head span { font-size: 2rem; line-height: 1.1; }
+.receipt dt { font-size: 0.85rem; }
+.receipt dd { position: relative; width: fit-content; margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; padding-block: 0.75rem 1.5rem; }
+.items { border-block: 2px solid currentColor; }
+.items .field { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 0.8rem; }
+.items .field + .field { border-top: 1px dashed #8c919b80; }
+.items .field + .field dd { font-size: 1.9rem; }
+.foot { padding-top: 0.9rem; }
+.paid-mark { position: absolute; right: 1.25rem; bottom: 1.75rem; margin: 0; rotate: -9deg; border: 3px double currentColor; border-radius: 5px; padding: 0.15rem 0.8rem; font-size: 1.25rem; font-weight: 800; color: var(--carbon); }
+.black .paid-mark { color: #b9c9f2; }
 .ink { position: absolute; inset: 0.1em -0.25em; background: var(--carbon); transform-origin: left; }
 .black .ink { background: #5873b8; }
 .reader-note { min-height: 3.2em; color: #d3ddf5; background: #0d2452; padding: 0.4rem 0.6rem; margin-bottom: 0; }
@@ -166,5 +180,15 @@ main.wide { padding-top: 0; }
   .story { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); gap: 4rem; }
   .flow { order: 2; top: 5rem; }
 }
-.limits li { margin-bottom: 0.4rem; max-width: 46rem; }
+.limits table { width: 100%; border-collapse: collapse; text-align: start; }
+.limits th, .limits td { text-align: start; vertical-align: top; padding: 0.9rem 1rem 0.9rem 0; border-bottom: 1px solid var(--rule); }
+.limits thead th { font-size: 0.85rem; color: var(--faded); font-weight: 400; border-bottom: 2px solid var(--carbon); }
+.limits tbody th { width: 12rem; }
+@media (max-width: 40rem) {
+  .limits thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .limits tr, .limits th, .limits td { display: block; }
+  .limits tbody th { width: auto; border: 0; padding-bottom: 0; }
+  .limits td { border: 0; padding-block: 0.25rem; }
+  .limits tr { border-bottom: 1px solid var(--rule); padding-bottom: 0.75rem; }
+}
 @media (prefers-reduced-motion: reduce) { .receipt { transition: none; } }
