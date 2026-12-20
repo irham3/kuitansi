@@ -16,8 +16,9 @@ describe("note choice", () => {
     expect(chooseNote(notes, "0xBob", 50n, book)).toMatchObject({ note: { commitment: "0x2" }, linkedTo: [] });
   });
 
-  it("reuses a lineage the same payee already knows", () => {
-    expect(chooseNote(notes, "0xalice", 50n, book)?.note.commitment).toBe("0x1");
+  it("does not trust a matching name, which anyone can type", () => {
+    expect(chooseNote(notes, "0xalice", 50n, book)).toMatchObject({ note: { commitment: "0x2" }, linkedTo: [] });
+    expect(chooseNote(notes.slice(0, 1), "0xalice", 50n, book)?.linkedTo).toEqual(["0xalice"]);
   });
 
   it("reports who gets linked when nothing clean is large enough", () => {

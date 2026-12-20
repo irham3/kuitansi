@@ -1,7 +1,11 @@
 /**
  * Every v2 note carries the `label` of the deposit that funded it, and the
  * recipient receives it. Two payees who compare labels learn they were paid from
- * the same deposit, so the payer tracks which payee has seen which label.
+ * the same deposit, so the payer tracks which labels have been paid from.
+ *
+ * A payment request has no lasting payee identity, and the name on it is free
+ * text anyone can copy. Names are kept to tell the payer who is affected, never
+ * to decide that a used label is safe.
  */
 export type LineageBook = Record<string, string[]>;
 
@@ -13,7 +17,7 @@ export interface SpendableNote {
 
 export interface Choice<N extends SpendableNote> {
   note: N;
-  /** Other payees who already saw this note's label. Empty means nothing new links. */
+  /** Names already paid from this note's label. Empty means nothing links. */
   linkedTo: string[];
 }
 
@@ -30,8 +34,8 @@ export function recordPayment(book: LineageBook, label: string, payee: string): 
 
 /**
  * The single note to pay with. One note only: merging notes would tie their
- * lineages together. Prefers a label that links nothing new, then one this payee
- * already knows (keeping unused labels free), then the smallest that covers it.
+ * lineages together. Prefers an unused label, then the fewest other names, then
+ * the smallest that covers it.
  */
 export function chooseNote<N extends SpendableNote>(
   notes: readonly N[],
@@ -39,18 +43,15 @@ export function chooseNote<N extends SpendableNote>(
   needed: bigint,
   book: LineageBook,
 ): Choice<N> | null {
+  const others = (names: string[]) => names.filter((name) => name !== key(payee)).length;
   const ranked = notes
     .filter((note) => BigInt(note.value) >= needed)
-    .map((note) => {
-      const seen = seenBy(book, note.label);
-      return { note, linkedTo: seen.filter((p) => p !== key(payee)), known: seen.includes(key(payee)) };
-    })
+    .map((note) => ({ note, linkedTo: seenBy(book, note.label) }))
     .sort(
       (a, b) =>
-        a.linkedTo.length - b.linkedTo.length ||
-        Number(b.known) - Number(a.known) ||
+        Number(a.linkedTo.length > 0) - Number(b.linkedTo.length > 0) ||
+        others(a.linkedTo) - others(b.linkedTo) ||
         (BigInt(a.note.value) < BigInt(b.note.value) ? -1 : BigInt(a.note.value) > BigInt(b.note.value) ? 1 : 0),
     );
-  const best = ranked[0];
-  return best ? { note: best.note, linkedTo: best.linkedTo } : null;
+  return ranked[0] ?? null;
 }

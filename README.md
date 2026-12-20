@@ -27,7 +27,7 @@ Send someone your BNB address and they can read every coin you hold and everyone
 
 ## The part other tools leave out: deposit tags
 
-Every v2 note carries the `label` of the deposit that funded it, and the recipient receives that label. Two people you paid from one deposit can compare receipts and learn they share a payer. Kuitansi keeps a local record of who has seen which label, picks a note that links nothing new, and warns you when it cannot (`src/core/lineage.ts`). It never merges notes to cover an amount, because that would tie their histories together.
+Every v2 note carries the `label` of the deposit that funded it, and the recipient receives that label. Two people you paid from one deposit can compare receipts and learn they share a payer. Kuitansi keeps a local record of which labels you have paid from, prefers an unused one, and warns you whenever it has to reuse one (`src/core/lineage.ts`). The warning does not trust the name on the invoice, so a second invoice from the same payee also warns. The record stays in one browser. It never merges notes to cover an amount, because that would tie their histories together.
 
 The deposit circuit keeps the label private at deposit time. The ASP publishes hashes of approved labels, so someone holding several receipts and the set history may be able to narrow down the funding deposit. We treat that as possible, not proven.
 

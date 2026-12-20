@@ -128,11 +128,11 @@ function Counter({ wallet, invoice }: Props) {
             </p>
             {choice.linkedTo.length > 0 ? (
               <p className="warn">
-                Privacy warning: {choice.linkedTo.join(", ")} was paid from the same deposit. If they compare receipts with{" "}
-                {invoice.from}, they learn you paid both. A fresh deposit avoids this.
+                Privacy warning: this deposit already paid {choice.linkedTo.join(", ")}. Whoever got that payment can compare
+                receipts with this one and learn you paid both, even if the names match. A fresh deposit avoids this.
               </p>
             ) : (
-              <p>This note's deposit history is new to {invoice.from}.</p>
+              <p>Nothing has been paid from this deposit on this browser.</p>
             )}
             {!prepared && (
               <button onClick={prove} disabled={!!task.busy}>
