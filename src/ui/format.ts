@@ -1,0 +1,13 @@
+import { formatEther } from "viem";
+
+export const bnb = (wei: string | bigint): string => `${formatEther(BigInt(wei))} BNB`;
+export const short = (hex: string): string => `${hex.slice(0, 8)}…${hex.slice(-6)}`;
+
+export function download(name: string, data: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
