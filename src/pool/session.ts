@@ -1,0 +1,70 @@
+import {
+  type CircuitManifest,
+  DEFAULT_CIRCUIT_MANIFEST,
+  PoolSessionBuilder,
+  relayerInfoFromDetails,
+  type PoolSession,
+  type RelayerInfo,
+} from "@0xbow/privacy-pools-v2-sdk";
+import type { Account, Address, Chain, Transport, WalletClient } from "viem";
+import { BNB } from "./bnb";
+import { derivationPayload, deriveKeys } from "./keys";
+import { parseSeeds } from "./snapshot";
+
+const DEPLOY_BLOCK = "0x71debe0"; // 119401440, Keystore deployment
+
+export interface Endpoints {
+  rpcUrl: string;
+  aspUrl: string;
+}
+
+export async function fetchRelayer(): Promise<RelayerInfo> {
+  const response = await fetch(`${BNB.relayerUrl}/v1/details/evm/${BNB.chainId}`);
+  if (!response.ok) throw new Error(`Relayer is unavailable (HTTP ${response.status})`);
+  return relayerInfoFromDetails({ url: BNB.relayerUrl, name: "0xbow relayer" }, await response.json());
+}
+
+/** One wallet signature derives the pool keys. They live only in this session. */
+// The SDK's only default, ipfs.io, now answers 429. Artifacts are checked
+// against the manifest digests, so the gateway does not need to be trusted.
+const CIRCUIT_GATEWAYS = ["https://ipfs.filebase.io/ipfs", "https://gateway.pinata.cloud/ipfs"];
+
+// SDK 1.1.0 ships digests without the 0x prefix that its own config schema demands.
+function hexDigests(manifest: CircuitManifest): CircuitManifest {
+  const fix = ([key, value]: [string, string]) => [key, key.endsWith("Sha256") && !value.startsWith("0x") ? `0x${value}` : value];
+  return Object.fromEntries(
+    Object.entries(manifest).map(([circuit, files]) => [circuit, Object.fromEntries(Object.entries(files as Record<string, string>).map(fix))]),
+  ) as CircuitManifest;
+}
+
+export async function openSession(
+  walletClient: WalletClient<Transport, Chain, Account>,
+  owner: Address,
+  endpoints: Endpoints,
+  options: { relayers: RelayerInfo[]; circuitArtifactsDir?: string },
+): Promise<PoolSession> {
+  const signature = await walletClient.signTypedData({ account: walletClient.account, ...derivationPayload(owner) });
+  const circuits = options.circuitArtifactsDir
+    ? { circuitArtifactsDir: options.circuitArtifactsDir }
+    : { circuitGatewayUrls: CIRCUIT_GATEWAYS, circuitManifest: hexDigests(DEFAULT_CIRCUIT_MANIFEST) };
+  const response = await fetch(
+    `${endpoints.aspUrl}/${BNB.chainId}/public/event-snapshot/payload?entrypoint=${BNB.deployment.entrypointAddress}`,
+  );
+  if (!response.ok) throw new Error(`ASP is unavailable (HTTP ${response.status})`);
+  const seeds = parseSeeds(await response.json());
+  return PoolSessionBuilder.create({
+    chainId: BNB.chainId,
+    rpcUrl: endpoints.rpcUrl,
+    ownerAddress: owner,
+    deployment: BNB.deployment,
+    deploymentBlock: DEPLOY_BLOCK,
+    stateLeafCacheSeed: seeds.state,
+    keystoreLeafCacheSeed: seeds.keystore,
+    protocolKeys: deriveKeys(signature, owner),
+    aspUrl: endpoints.aspUrl,
+    relayers: options.relayers,
+    walletInteractor: { type: "viem", walletClient },
+    persistentStorage: { type: typeof window === "undefined" ? "memory" : "local", prefix: `kuitansi-${owner.toLowerCase()}` },
+    ...circuits,
+  });
+}
