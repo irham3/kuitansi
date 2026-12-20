@@ -7,7 +7,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const steps = [
   {
-    title: "Money goes in, in the open",
+    title: "Deposits are public",
     body: "The payer deposits BNB into the pool. Anyone can see who deposited and how much. The pool's compliance provider approves it.",
     chain: ["Wallet", "shown"],
   },

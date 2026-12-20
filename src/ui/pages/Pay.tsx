@@ -117,10 +117,11 @@ function Counter({ wallet, invoice }: Props) {
         </button>
         {pending.length > 0 && (
           <p className="warn">
-            {pending.length} deposit waiting for approval. The pool's compliance check usually takes under an hour and can take up
+            {pending.length} {pending.length === 1 ? "deposit is" : "deposits are"} waiting for approval. The pool's compliance check usually takes under an hour and can take up
             to 7 days.
           </p>
         )}
+        {looked && !choice && <p className="warn">No approved deposit covers this amount yet. Add funds below.</p>}
         {looked && choice && (
           <>
             <p>
@@ -148,7 +149,7 @@ function Counter({ wallet, invoice }: Props) {
                 ? "No relayer quoted a fee."
                 : `Relayer fee: ${formatEther(BigInt(fee))} BNB. The relayer submits, so your wallet does not appear on chain.`}
             </p>
-            <button onClick={() => send(true)} disabled={!!task.busy}>
+            <button onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
               Pay privately
             </button>
             <button className="quiet" onClick={() => send(false)} disabled={!!task.busy}>

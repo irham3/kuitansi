@@ -76,7 +76,7 @@ export async function verifyReceipt(receipt: Receipt, ctx: ReceiptContext, bille
   const commitment = same(ctx.hash([precommitment, note.label]), note.commitment);
   const timestamp = knownPool && commitment ? await ctx.commitmentTimestamp(BigInt(note.commitment)) : 0n;
   const checks: Check[] = [
-    { name: "Is a BNB payment in the Privacy Pools v2 pool on BNB Chain", ok: knownPool },
+    { name: "A BNB payment in the Privacy Pools v2 pool on BNB Chain", ok: knownPool },
     { name: "Amount and token match the note", ok: commitment },
     { name: "The pool holds this note on chain", ok: timestamp > 0n },
   ];

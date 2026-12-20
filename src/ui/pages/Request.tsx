@@ -9,6 +9,14 @@ import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import type { Connected } from "../wallet";
 
+async function readBackup(file: File) {
+  try {
+    return JSON.parse(await file.text()) as Parameters<Connected["session"]["importAccountSealed"]>[0];
+  } catch {
+    throw new Error("This file is not a Kuitansi backup.");
+  }
+}
+
 export default function Request() {
   return (
     <>
@@ -26,7 +34,6 @@ function Desk({ wallet }: { wallet: Connected }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [to, setTo] = useState("");
   const [looked, setLooked] = useState(false);
-  const [done, setDone] = useState("");
 
   const refresh = () =>
     task.run("Reading your notes", async () => {
@@ -77,7 +84,7 @@ function Desk({ wallet }: { wallet: Connected }) {
             onClick={() =>
               task.run("Copying", async () => {
                 await navigator.clipboard.writeText(link);
-                setDone("Link copied.");
+                return "Link copied.";
               })
             }
           >
@@ -98,6 +105,17 @@ function Desk({ wallet }: { wallet: Connected }) {
               : "Payments to your invoices show up here, with a proof of income and a withdrawal for each."}
           </p>
         )}
+        {notes.length > 0 && (
+          <>
+          <label>
+            Withdraw to this address (use one you have never used)
+            <input value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} aria-describedby="to-hint" />
+          </label>
+          <p className="empty" id="to-hint">
+            {isAddress(to) ? "Withdrawals are public." : "Enter a wallet address to enable Withdraw."}
+          </p>
+          </>
+        )}
         <ul className="rows">
           {notes.map((note) => (
             <li key={note.commitment}>
@@ -117,8 +135,9 @@ function Desk({ wallet }: { wallet: Connected }) {
               <button
                 className="quiet"
                 disabled={!isAddress(to) || !!task.busy}
-                onClick={() =>
-                  task.run("Proving the withdrawal, then relaying it", async () => {
+                onClick={() => {
+                  if (!confirm(`Withdraw ${bnb(note.value)} to ${to}? This cannot be undone.`)) return;
+                  void task.run("Proving the withdrawal, then relaying it", async () => {
                     const prepared = await wallet.session.prepareWithdraw({
                       inputCommitments: [note.commitment],
                       amount: note.value,
@@ -130,20 +149,14 @@ function Desk({ wallet }: { wallet: Connected }) {
                     await wallet.session.relayWithdraw(option);
                     await wallet.session.discoverNotes();
                     setNotes((await wallet.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
-                  })
-                }
+                  });
+                }}
               >
                 Withdraw
               </button>
             </li>
           ))}
         </ul>
-        {notes.length > 0 && (
-          <label>
-            Withdraw to this address (use one you have never used)
-            <input value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} />
-          </label>
-        )}
       </section>
 
       <section className="panel">
@@ -168,8 +181,8 @@ function Desk({ wallet }: { wallet: Connected }) {
           action={(form) =>
             void task.run("Restoring", async () => {
               const file = form.get("file") as File;
-              await wallet.session.importAccountSealed(JSON.parse(await file.text()), String(form.get("passphrase")));
-              setDone("Backup restored. Check for payments to see them.");
+              await wallet.session.importAccountSealed(await readBackup(file), String(form.get("passphrase")));
+              return "Backup restored. Check for payments to see them.";
             })
           }
         >
@@ -187,7 +200,6 @@ function Desk({ wallet }: { wallet: Connected }) {
         </form>
       </section>
       <TaskStatus task={task} />
-      {done && !task.busy && !task.error && <p role="status">{done}</p>}
     </>
   );
 }

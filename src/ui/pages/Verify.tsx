@@ -1,7 +1,7 @@
 import type { PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPublicClient, http } from "viem";
 import { bsc } from "viem/chains";
 import { decodeInvoice } from "../../core/invoice";
@@ -17,7 +17,12 @@ gsap.registerPlugin(useGSAP);
 
 async function check(receiptText: string, invoiceLink: string) {
   const { parsePaymentRequest, PoseidonHashService } = await import("@0xbow/privacy-pools-v2-sdk");
-  const receipt = receiptSchema.parse(JSON.parse(receiptText));
+  let receipt: Receipt;
+  try {
+    receipt = receiptSchema.parse(JSON.parse(receiptText));
+  } catch {
+    throw new Error("This file is not a Kuitansi receipt.");
+  }
   const hasher = await PoseidonHashService.create();
   const client = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
   const billed = invoiceLink ? (parsePaymentRequest(decodeInvoice(invoiceLink).request) as PaymentRequest) : undefined;
@@ -53,11 +58,11 @@ export default function Verify({ sample }: { sample: string | null }) {
       setResult(await check(text, invoice));
     });
 
-  useEffect(() => {
+  // Runs once per sample: the page is keyed by it.
+  const runSample = useEffectEvent(() => {
     if (which) void verify(JSON.stringify(sampleReceipt(which === "forged")), "");
-    // Runs once per sample: the page is keyed by it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => runSample(), []);
 
   useGSAP(
     () => {
@@ -93,9 +98,12 @@ export default function Verify({ sample }: { sample: string | null }) {
       </p>
       {which && <p className="note">{samples[which]}</p>}
       <TaskStatus task={task} />
+      <p className="visually-hidden" role="status">
+        {result ? (result.verdict.ok ? "Result: paid" : "Result: not proven") : ""}
+      </p>
       {result && (
         <>
-          <p ref={stamp} className={result.verdict.ok ? "stamp" : "stamp bad"} role="status">
+          <p ref={stamp} className={result.verdict.ok ? "stamp" : "stamp bad"}>
             {result.verdict.ok ? "Paid · lunas" : "Not proven"}
           </p>
           <ul className="checks">
