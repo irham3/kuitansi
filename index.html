@@ -3,15 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Kuitansi: private invoices and provable receipts on BNB Chain</title>
+    <title>Kuitansi: private invoices and receipts on BNB Chain</title>
     <meta name="description" content="Get paid on BNB Chain without showing your wallet. Invoices are paid inside Privacy Pools v2, and either side can prove that one payment." />
     <meta property="og:title" content="Kuitansi: private invoices on BNB Chain" />
     <meta property="og:description" content="Get paid without showing your wallet. Prove one payment without showing the rest." />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kuitansi-theta.vercel.app/" />
+    <meta property="og:image" content="https://kuitansi-theta.vercel.app/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f3f4f2" />
+    <link rel="canonical" href="https://kuitansi-theta.vercel.app/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Kuitansi",
+        "url": "https://kuitansi-theta.vercel.app/",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web",
+        "description": "Private invoices on BNB Chain with a receipt that proves one payment."
+      }
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Kuitansi: private invoices on BNB Chain</h1>
+      <p>Get paid without showing your wallet, and prove one payment without showing the rest. This app needs JavaScript.</p>
+    </noscript>
     <script type="module" src="/src/ui/main.tsx"></script>
   </body>
 </html>

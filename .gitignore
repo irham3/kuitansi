@@ -4,3 +4,4 @@ graphify-out
 .env*
 .cache
 .vercel
+!.env.example

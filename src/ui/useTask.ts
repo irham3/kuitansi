@@ -1,14 +1,16 @@
 import { useState } from "react";
 
-/** One slow action at a time: what it is doing, and why it failed. */
+/** One slow action at a time: what it is doing, why it failed, or what it just did. */
 export function useTask() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  async function run(label: string, task: () => Promise<void>) {
+  const [done, setDone] = useState("");
+  async function run(label: string, task: () => Promise<string | void>) {
     setBusy(label);
     setError("");
+    setDone("");
     try {
-      await task();
+      setDone((await task()) ?? "");
     } catch (cause) {
       console.error(cause);
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -17,5 +19,5 @@ export function useTask() {
       setBusy("");
     }
   }
-  return { busy, error, run };
+  return { busy, error, done, run };
 }

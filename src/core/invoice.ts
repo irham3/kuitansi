@@ -18,7 +18,11 @@ export function encodeInvoice(invoice: Invoice): string {
 /** Accepts the bare code or a whole payment link. */
 export function decodeInvoice(text: string): Invoice {
   const code = text.trim().split("i=").pop() ?? "";
-  const binary = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
-  const json = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
-  return invoiceSchema.parse(JSON.parse(json));
+  try {
+    const binary = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
+    const json = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+    return invoiceSchema.parse(JSON.parse(json));
+  } catch {
+    throw new Error("This invoice link is damaged or incomplete.");
+  }
 }

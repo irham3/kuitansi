@@ -1,36 +1,56 @@
+import { useState } from "react";
+import { Copies } from "../home/Copies";
+import { Route } from "../home/Route";
+import { Weave } from "../home/Weave";
+
+const limits = [
+  ["Your deposit", "Deposits are public, and approval by the pool's compliance provider can take up to 7 days.", "Deposit early, and more than one invoice."],
+  ["A shared payer", "Receipts paid from one deposit carry the same tag.", "Use a fresh deposit. The app warns you before reusing one."],
+  ["Amounts and timing", "The pool is young. With few people in it, a matching amount can hint at who paid.", "Avoid withdrawing the exact sum right after you are paid."],
+] as const;
+
 export default function Home() {
+  const [reader, setReader] = useState<string>("client");
   return (
     <>
-      <h1>Get paid on BNB Chain without handing over your wallet</h1>
-      <p className="lead">
-        A normal transfer shows your client every coin you hold and everyone who else pays you. Kuitansi invoices are paid inside
-        Privacy Pools v2, and either side can still prove that one payment.
-      </p>
-      <p className="actions">
-        <a className="button" href="#/request">
-          Create an invoice
-        </a>
-        <a href="#/verify">Check a receipt</a>
-      </p>
-      <article className="slip" aria-label="Example of who sees what">
-        <h2>Who sees what</h2>
-        <dl>
-          <dt>Your client</dt>
-          <dd>Your name, the amount, a one-time code. Not your wallet.</dd>
-          <dt>You</dt>
-          <dd>That you were paid, and a tag naming the deposit it came from. Not your client's wallet.</dd>
-          <dt>Your accountant</dt>
-          <dd>One receipt they can check themselves. Nothing else.</dd>
-          <dt>The public chain</dt>
-          <dd>Deposits and withdrawals are visible. The payment between them shows no amount and no parties.</dd>
-        </dl>
-      </article>
-      <h2>Honest limits</h2>
-      <ul>
-        <li>Deposits are public, and the pool's compliance provider can take up to 7 days to approve one.</li>
-        <li>Receipts from the same deposit share a tag, so two people you paid can link you. The app warns before that happens.</li>
-        <li>With few people in the pool, matching amounts and timing can still hint at who paid. The pool is young.</li>
-      </ul>
+      <section className="hero">
+        <Weave />
+        <div>
+          <h1>Get paid on BNB Chain without handing over your wallet</h1>
+          <p className="lead">
+            Send an invoice, get paid inside Privacy Pools v2, and hand your accountant a receipt for that one payment.
+          </p>
+          <p className="actions">
+            <a className="button" href="#/request">
+              Create an invoice
+            </a>
+            <a href="#/verify?sample=real">Check a sample receipt</a>
+          </p>
+        </div>
+        <Copies reader={reader} onRead={setReader} />
+      </section>
+      <Route />
+      <section className="limits">
+        <h2>What it cannot hide</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">What shows</th>
+              <th scope="col">Why</th>
+              <th scope="col">What you can do</th>
+            </tr>
+          </thead>
+          <tbody>
+            {limits.map(([what, why, action]) => (
+              <tr key={what}>
+                <th scope="row">{what}</th>
+                <td>{why}</td>
+                <td>{action}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </>
   );
 }

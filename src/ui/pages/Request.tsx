@@ -9,6 +9,14 @@ import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import type { Connected } from "../wallet";
 
+async function readBackup(file: File) {
+  try {
+    return JSON.parse(await file.text()) as Parameters<Connected["session"]["importAccountSealed"]>[0];
+  } catch {
+    throw new Error("This file is not a Kuitansi backup.");
+  }
+}
+
 export default function Request() {
   return (
     <>
@@ -25,11 +33,18 @@ function Desk({ wallet }: { wallet: Connected }) {
   const [link, setLink] = useState("");
   const [notes, setNotes] = useState<Note[]>([]);
   const [to, setTo] = useState("");
+  const [looked, setLooked] = useState(false);
+
+  const loadNotes = async () => {
+    const { notes } = await wallet.session.exportAccount();
+    setNotes(notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
+  };
 
   const refresh = () =>
     task.run("Reading your notes", async () => {
       await wallet.session.discoverNotes();
-      setNotes((await wallet.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
+      await loadNotes();
+      setLooked(true);
     });
 
   function createInvoice(form: FormData) {
@@ -70,15 +85,43 @@ function Desk({ wallet }: { wallet: Connected }) {
         <section className="panel">
           <p>Send this link to the person paying you.</p>
           <code className="wrap">{link}</code>
-          <button onClick={() => navigator.clipboard.writeText(link)}>Copy link</button>
+          <button
+            disabled={!!task.busy}
+            onClick={() =>
+              task.run("Copying", async () => {
+                await navigator.clipboard.writeText(link);
+                return "Link copied.";
+              })
+            }
+          >
+            Copy link
+          </button>
         </section>
       )}
 
       <section className="panel">
-        <h2>Received</h2>
+        <h2>Your funds in the pool</h2>
         <button onClick={refresh} disabled={!!task.busy}>
-          Check for payments
+          Check for funds
         </button>
+        {notes.length === 0 && (
+          <p className="empty">
+            {looked
+              ? "Nothing found yet. A payment appears here once it is on chain."
+              : "Payments to your invoices and your own deposits show up here, each with a receipt and a withdrawal."}
+          </p>
+        )}
+        {notes.length > 0 && (
+          <>
+          <label>
+            Withdraw to this address (use one you have never used)
+            <input value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} aria-describedby="to-hint" />
+          </label>
+          <p className="empty" id="to-hint">
+            {isAddress(to) ? "Withdrawals are public." : "Enter a wallet address to enable Withdraw."}
+          </p>
+          </>
+        )}
         <ul className="rows">
           {notes.map((note) => (
             <li key={note.commitment}>
@@ -86,6 +129,7 @@ function Desk({ wallet }: { wallet: Connected }) {
               <code>{short(note.commitment)}</code>
               <button
                 className="quiet"
+                disabled={!!task.busy}
                 onClick={() =>
                   task.run("Writing the proof", async () => {
                     const { payeeReceipt } = await import("../../pool/receipt");
@@ -93,13 +137,14 @@ function Desk({ wallet }: { wallet: Connected }) {
                   })
                 }
               >
-                Proof of income
+                Receipt for this note
               </button>
               <button
                 className="quiet"
                 disabled={!isAddress(to) || !!task.busy}
-                onClick={() =>
-                  task.run("Proving the withdrawal, then relaying it", async () => {
+                onClick={() => {
+                  if (!confirm(`Withdraw ${bnb(note.value)} to ${to}? This cannot be undone.`)) return;
+                  void task.run("Proving the withdrawal, then relaying it", async () => {
                     const prepared = await wallet.session.prepareWithdraw({
                       inputCommitments: [note.commitment],
                       amount: note.value,
@@ -110,21 +155,15 @@ function Desk({ wallet }: { wallet: Connected }) {
                     if (!option) throw new Error("No relayer can take this withdrawal right now.");
                     await wallet.session.relayWithdraw(option);
                     await wallet.session.discoverNotes();
-                    setNotes((await wallet.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
-                  })
-                }
+                    await loadNotes();
+                  });
+                }}
               >
                 Withdraw
               </button>
             </li>
           ))}
         </ul>
-        {notes.length > 0 && (
-          <label>
-            Withdraw to this address (use one you have never used)
-            <input value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} />
-          </label>
-        )}
       </section>
 
       <section className="panel">
@@ -149,7 +188,8 @@ function Desk({ wallet }: { wallet: Connected }) {
           action={(form) =>
             void task.run("Restoring", async () => {
               const file = form.get("file") as File;
-              await wallet.session.importAccountSealed(JSON.parse(await file.text()), String(form.get("passphrase")));
+              await wallet.session.importAccountSealed(await readBackup(file), String(form.get("passphrase")));
+              return "Backup restored. Check for funds to see them.";
             })
           }
         >

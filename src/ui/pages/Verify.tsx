@@ -1,11 +1,12 @@
 import type { PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPublicClient, http } from "viem";
 import { bsc } from "viem/chains";
 import { decodeInvoice } from "../../core/invoice";
 import { receiptSchema, verifyReceipt, type Receipt, type Verdict } from "../../core/receipt";
+import { sampleReceipt } from "../../core/sample";
 import { BNB, COMMITMENTS_ABI } from "../../pool/bnb";
 import { endpoints } from "../../pool/config";
 import { Slip } from "../Slip";
@@ -16,7 +17,12 @@ gsap.registerPlugin(useGSAP);
 
 async function check(receiptText: string, invoiceLink: string) {
   const { parsePaymentRequest, PoseidonHashService } = await import("@0xbow/privacy-pools-v2-sdk");
-  const receipt = receiptSchema.parse(JSON.parse(receiptText));
+  let receipt: Receipt;
+  try {
+    receipt = receiptSchema.parse(JSON.parse(receiptText));
+  } catch {
+    throw new Error("This file is not a Kuitansi receipt.");
+  }
   const hasher = await PoseidonHashService.create();
   const client = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
   const billed = invoiceLink ? (parsePaymentRequest(decodeInvoice(invoiceLink).request) as PaymentRequest) : undefined;
@@ -35,10 +41,33 @@ async function check(receiptText: string, invoiceLink: string) {
   return { receipt, verdict };
 }
 
-export default function Verify() {
+function stampText(verdict: Verdict) {
+  if (!verdict.ok) return "Not proven";
+  return verdict.recipient === "unproven" ? "In pool, recipient not shown" : "Paid · lunas";
+}
+
+const samples = {
+  real: "Sample made on a test copy of BNB Chain. The maths is real, but mainnet has never seen this note, so the last check should fail.",
+  forged: "The same sample with the amount raised a hundred times. The maths should catch it.",
+};
+
+export default function Verify({ sample }: { sample: string | null }) {
+  const which = sample === "real" || sample === "forged" ? sample : null;
   const task = useTask();
   const [result, setResult] = useState<{ receipt: Receipt; verdict: Verdict } | null>(null);
   const stamp = useRef<HTMLParagraphElement>(null);
+
+  const verify = (text: string, invoice: string) =>
+    task.run("Checking against BNB Chain", async () => {
+      setResult(null);
+      setResult(await check(text, invoice));
+    });
+
+  // Runs once per sample: the page is keyed by it.
+  const runSample = useEffectEvent(() => {
+    if (which) void verify(JSON.stringify(sampleReceipt(which === "forged")), "");
+  });
+  useEffect(() => runSample(), []);
 
   useGSAP(
     () => {
@@ -56,12 +85,7 @@ export default function Verify() {
       <p>No wallet and no account. The maths runs on your device and one value is read from BNB Chain.</p>
       <form
         className="panel"
-        action={(form) =>
-          void task.run("Checking against BNB Chain", async () => {
-            setResult(null);
-            setResult(await check(await (form.get("receipt") as File).text(), String(form.get("invoice"))));
-          })
-        }
+        action={async (form) => verify(await (form.get("receipt") as File).text(), String(form.get("invoice")))}
       >
         <label>
           Receipt file
@@ -73,11 +97,19 @@ export default function Verify() {
         </label>
         <button disabled={!!task.busy}>Check receipt</button>
       </form>
+      <p className="samples">
+        No receipt at hand? <a href="#/verify?sample=real">Check a sample</a> or{" "}
+        <a href="#/verify?sample=forged">try a forged one</a>.
+      </p>
+      {which && <p className="note">{samples[which]}</p>}
       <TaskStatus task={task} />
+      <p className="visually-hidden" role="status">
+        {result ? `Result: ${stampText(result.verdict)}` : ""}
+      </p>
       {result && (
         <>
-          <p ref={stamp} className={result.verdict.ok ? "stamp" : "stamp bad"} role="status">
-            {result.verdict.ok ? "Paid · lunas" : "Not proven"}
+          <p ref={stamp} className={result.verdict.ok ? "stamp" : "stamp bad"}>
+            {stampText(result.verdict)}
           </p>
           <ul className="checks">
             {result.verdict.checks.map((item) => (
