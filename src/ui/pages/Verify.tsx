@@ -41,6 +41,11 @@ async function check(receiptText: string, invoiceLink: string) {
   return { receipt, verdict };
 }
 
+function stampText(verdict: Verdict) {
+  if (!verdict.ok) return "Not proven";
+  return verdict.recipient === "unproven" ? "In pool, recipient not shown" : "Paid · lunas";
+}
+
 const samples = {
   real: "Sample made on a test copy of BNB Chain. The maths is real, but mainnet has never seen this note, so the last check should fail.",
   forged: "The same sample with the amount raised a hundred times. The maths should catch it.",
@@ -99,12 +104,12 @@ export default function Verify({ sample }: { sample: string | null }) {
       {which && <p className="note">{samples[which]}</p>}
       <TaskStatus task={task} />
       <p className="visually-hidden" role="status">
-        {result ? (result.verdict.ok ? "Result: paid" : "Result: not proven") : ""}
+        {result ? `Result: ${stampText(result.verdict)}` : ""}
       </p>
       {result && (
         <>
           <p ref={stamp} className={result.verdict.ok ? "stamp" : "stamp bad"}>
-            {result.verdict.ok ? "Paid · lunas" : "Not proven"}
+            {stampText(result.verdict)}
           </p>
           <ul className="checks">
             {result.verdict.checks.map((item) => (

@@ -35,10 +35,15 @@ function Desk({ wallet }: { wallet: Connected }) {
   const [to, setTo] = useState("");
   const [looked, setLooked] = useState(false);
 
+  const loadNotes = async () => {
+    const { notes } = await wallet.session.exportAccount();
+    setNotes(notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
+  };
+
   const refresh = () =>
     task.run("Reading your notes", async () => {
       await wallet.session.discoverNotes();
-      setNotes((await wallet.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
+      await loadNotes();
       setLooked(true);
     });
 
@@ -81,6 +86,7 @@ function Desk({ wallet }: { wallet: Connected }) {
           <p>Send this link to the person paying you.</p>
           <code className="wrap">{link}</code>
           <button
+            disabled={!!task.busy}
             onClick={() =>
               task.run("Copying", async () => {
                 await navigator.clipboard.writeText(link);
@@ -94,15 +100,15 @@ function Desk({ wallet }: { wallet: Connected }) {
       )}
 
       <section className="panel">
-        <h2>Received</h2>
+        <h2>Your funds in the pool</h2>
         <button onClick={refresh} disabled={!!task.busy}>
-          Check for payments
+          Check for funds
         </button>
         {notes.length === 0 && (
           <p className="empty">
             {looked
-              ? "No payments found yet. A payment appears here once it is on chain."
-              : "Payments to your invoices show up here, with a proof of income and a withdrawal for each."}
+              ? "Nothing found yet. A payment appears here once it is on chain."
+              : "Payments to your invoices and your own deposits show up here, each with a receipt and a withdrawal."}
           </p>
         )}
         {notes.length > 0 && (
@@ -123,6 +129,7 @@ function Desk({ wallet }: { wallet: Connected }) {
               <code>{short(note.commitment)}</code>
               <button
                 className="quiet"
+                disabled={!!task.busy}
                 onClick={() =>
                   task.run("Writing the proof", async () => {
                     const { payeeReceipt } = await import("../../pool/receipt");
@@ -130,7 +137,7 @@ function Desk({ wallet }: { wallet: Connected }) {
                   })
                 }
               >
-                Proof of income
+                Receipt for this note
               </button>
               <button
                 className="quiet"
@@ -148,7 +155,7 @@ function Desk({ wallet }: { wallet: Connected }) {
                     if (!option) throw new Error("No relayer can take this withdrawal right now.");
                     await wallet.session.relayWithdraw(option);
                     await wallet.session.discoverNotes();
-                    setNotes((await wallet.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
+                    await loadNotes();
                   });
                 }}
               >
@@ -182,7 +189,7 @@ function Desk({ wallet }: { wallet: Connected }) {
             void task.run("Restoring", async () => {
               const file = form.get("file") as File;
               await wallet.session.importAccountSealed(await readBackup(file), String(form.get("passphrase")));
-              return "Backup restored. Check for payments to see them.";
+              return "Backup restored. Check for funds to see them.";
             })
           }
         >

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { formatEther, parseEther, toHex } from "viem";
 import { decodeInvoice, type Invoice } from "../../core/invoice";
 import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../core/lineage";
-import type { Receipt } from "../../core/receipt";
+import { receiptSchema, type Receipt } from "../../core/receipt";
 import { BNB, isBnb } from "../../pool/bnb";
 import { payerReceipt } from "../../pool/receipt";
 import { Connect } from "../Connect";
@@ -59,7 +59,12 @@ function Counter({ wallet, invoice }: Props) {
   const [pending, setPending] = useState<Note[]>([]);
   const [looked, setLooked] = useState(false);
   const [prepared, setPrepared] = useState<PrepareTransferResult | null>(null);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  // Kept in this browser, so a reload does not lose the receipt or offer to pay again.
+  const receiptKey = `kuitansi-paid-${wallet.address.toLowerCase()}-${invoice.request}`;
+  const [receipt, setReceipt] = useState<Receipt | null>(() => {
+    const saved = localStorage.getItem(receiptKey);
+    return saved ? (receiptSchema.safeParse(JSON.parse(saved)).data ?? null) : null;
+  });
   const book = (): LineageBook => JSON.parse(localStorage.getItem(bookKey) ?? "{}") as LineageBook;
   const amount = BigInt(invoice.payment.amount);
 
@@ -87,11 +92,14 @@ function Counter({ wallet, invoice }: Props) {
     task.run("Sending", async () => {
       const relay = prepared!.relayOptions[0];
       if (viaRelayer && !relay) throw new Error("No relayer can take this payment right now.");
+      // Recorded before sending: a failed confirmation must not lose the warning.
+      localStorage.setItem(bookKey, JSON.stringify(recordPayment(book(), choice!.note.label, invoice.from)));
       const result = viaRelayer
         ? await wallet.session.relayTransfer(relay!)
         : await wallet.session.executeTransfer(prepared!.executeOptions);
-      localStorage.setItem(bookKey, JSON.stringify(recordPayment(book(), choice!.note.label, invoice.from)));
-      setReceipt(payerReceipt(prepared!, result.txReceipt.txHash, invoice.memo));
+      const paid = payerReceipt(prepared!, result.txReceipt.txHash, invoice.memo);
+      localStorage.setItem(receiptKey, JSON.stringify(paid));
+      setReceipt(paid);
     });
 
   const fee = prepared?.relayOptions[0]?.selectedQuote.quote.feeCommitment.feeAmount;

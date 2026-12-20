@@ -24,7 +24,6 @@ export async function fetchRelayer(): Promise<RelayerInfo> {
   return relayerInfoFromDetails({ url: BNB.relayerUrl, name: "0xbow relayer" }, await response.json());
 }
 
-/** One wallet signature derives the pool keys. They live only in this session. */
 // The SDK's only default, ipfs.io, now answers 429. Artifacts are checked
 // against the manifest digests, so the gateway does not need to be trusted.
 const CIRCUIT_GATEWAYS = ["https://ipfs.filebase.io/ipfs", "https://gateway.pinata.cloud/ipfs"];
@@ -37,6 +36,7 @@ function hexDigests(manifest: CircuitManifest): CircuitManifest {
   ) as CircuitManifest;
 }
 
+/** One wallet signature derives the pool keys. They live only in this session. */
 export async function openSession(
   walletClient: WalletClient<Transport, Chain, Account>,
   owner: Address,
