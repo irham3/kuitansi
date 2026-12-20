@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Home from "./pages/Home";
 import { toTop } from "./smooth";
 import { WalletContext, type Connected } from "./wallet";
@@ -18,6 +18,12 @@ const nav = [
   ["#/verify", "Check a receipt"],
 ] as const;
 
+const titles: Record<string, string> = {
+  "#/request": "Get paid",
+  "#/pay": "Pay an invoice",
+  "#/verify": "Check a receipt",
+};
+
 export default function App() {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
   const [wallet, setWallet] = useState<Connected | null>(null);
@@ -26,8 +32,17 @@ export default function App() {
   const code = params.get("i") ?? "";
   const sample = params.get("sample");
 
+  const mounted = useRef(false);
+  // After a route change, move focus to the new page so it is announced.
+  const focusPage = useCallback((page: HTMLElement | null) => {
+    if (mounted.current) page?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
+    mounted.current = true;
     toTop();
+    const title = titles[path];
+    document.title = title ? `${title} | Kuitansi` : "Kuitansi: private invoices and provable receipts on BNB Chain";
   }, [path]);
 
   return (
@@ -35,7 +50,7 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <header>
           <a className="wordmark" href="#/">
-            Kuitansi
+            <img src="/logo.svg" alt="Kuitansi" width="147" height="32" />
           </a>
           <nav>
             {nav.map(([to, label]) => (
@@ -46,7 +61,7 @@ export default function App() {
           </nav>
         </header>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.main className={path === "" || path === "#/" ? "wide" : undefined} key={path} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+          <motion.main className={path === "" || path === "#/" ? "wide" : undefined} key={path} ref={focusPage} tabIndex={-1} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
             <Suspense fallback={<p className="status">Loading…</p>}>
               {path === "#/request" ? <Request /> : path === "#/pay" ? <Pay key={code} code={code} /> : path === "#/verify" ? <Verify key={sample} sample={sample} /> : <Home />}
             </Suspense>

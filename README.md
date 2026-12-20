@@ -1,4 +1,4 @@
-# Kuitansi
+# <img src="public/logo.svg" alt="Kuitansi" height="56" />
 
 Private invoices on BNB Chain: get paid without showing your wallet, and prove one payment without showing the rest.
 

@@ -57,6 +57,10 @@ code { font-family: "Atkinson Hyperlegible Mono Variable", monospace; font-size:
 .figure { font-variant-numeric: tabular-nums; font-weight: 750; }
 h1 .figure { display: block; color: var(--carbon); }
 .status { min-height: 1.5em; color: var(--faded); margin: 0.5rem 0; }
+.status:not(:empty) { position: sticky; bottom: 0.5rem; z-index: 1; background: var(--paper); padding: 0.5rem 0.75rem; border: 1px solid var(--rule); }
+main:focus { outline: none; }
+.wordmark { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.wordmark img { display: block; }
 .bad { color: var(--alarm); }
 .warn { color: var(--note); border-inline-start: 3px solid currentColor; padding-inline-start: 0.75rem; }
 .rows, .checks { list-style: none; padding: 0; margin: 0; align-self: stretch; }
