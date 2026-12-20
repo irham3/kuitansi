@@ -42,7 +42,7 @@ export default function App() {
     mounted.current = true;
     toTop();
     const title = titles[path];
-    document.title = title ? `${title} | Kuitansi` : "Kuitansi: private invoices and provable receipts on BNB Chain";
+    document.title = title ? `${title} | Kuitansi` : "Kuitansi: private invoices and receipts on BNB Chain";
   }, [path]);
 
   return (
