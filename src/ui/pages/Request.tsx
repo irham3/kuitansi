@@ -3,11 +3,13 @@ import { useState } from "react";
 import { parseEther, toHex, isAddress } from "viem";
 import { encodeInvoice } from "../../core/invoice";
 import { BNB, isBnb } from "../../pool/bnb";
+import { estimateFee, freshOption, withdrawable } from "../../pool/relay";
 import { Connect } from "../Connect";
+import { useOnDesk } from "../desk/state";
 import { bnb, download, short } from "../format";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
-import type { Connected } from "../wallet";
+import { useWallet, type Connected } from "../wallet";
 
 async function readBackup(file: File) {
   try {
@@ -17,20 +19,89 @@ async function readBackup(file: File) {
   }
 }
 
+const blank = { from: "", job: "", amount: "" };
+
 export default function Request() {
+  const { wallet } = useWallet();
+  const task = useTask();
+  const [draft, setDraft] = useState(blank);
+  const [link, setLink] = useState("");
+  useOnDesk({ view: "invoice", reader: "client", mark: link ? "sent" : "none", invoice: draft });
+
+  const write = (change: Partial<typeof blank>) => {
+    setDraft({ ...draft, ...change });
+    setLink("");
+  };
+
+  const createInvoice = (wallet: Connected) =>
+    task.run("Making the invoice", async () => {
+      const amount = parseEther(draft.amount);
+      if (amount === 0n) throw new Error("The amount must be more than zero.");
+      const request = await wallet.session.generatePaymentRequest({ amount: toHex(amount), tokenId: BNB.native });
+      const code = encodeInvoice({ v: 1, from: draft.from, memo: draft.job, request: serializePaymentRequest(request) });
+      setLink(`${location.origin}${location.pathname}#/pay?i=${code}`);
+    });
+
   return (
     <>
-      <h1>Get paid</h1>
-      <Connect why="Your wallet address never appears on the invoice or on the payment.">
-        {(wallet) => <Desk wallet={wallet} />}
-      </Connect>
+      <h1>Write the invoice</h1>
+      <form
+        className="panel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (wallet?.registered) void createInvoice(wallet);
+        }}
+      >
+        <label>
+          Your name on the invoice
+          <input required maxLength={60} autoComplete="organization" value={draft.from} onChange={(e) => write({ from: e.target.value })} />
+        </label>
+        <label>
+          What it is for
+          <input maxLength={200} value={draft.job} onChange={(e) => write({ job: e.target.value })} />
+        </label>
+        <label>
+          Amount in BNB
+          <input required inputMode="decimal" pattern="\d+(\.\d{1,18})?" title="A number such as 0.25" value={draft.amount} onChange={(e) => write({ amount: e.target.value.trim() })} />
+        </label>
+        <Connect why="Connect the wallet that gets the money. Its address goes on neither the invoice nor the payment.">
+          {() => <button disabled={!!task.busy}>Create payment link</button>}
+        </Connect>
+        <TaskStatus task={task} />
+      </form>
+
+      {link && <PaymentLink link={link} />}
+      {wallet?.registered && <Funds wallet={wallet} />}
     </>
   );
 }
 
-function Desk({ wallet }: { wallet: Connected }) {
+function PaymentLink({ link }: { link: string }) {
   const task = useTask();
-  const [link, setLink] = useState("");
+  return (
+    <section className="panel">
+      <h2>Send this link to the person paying you</h2>
+      <code className="link">{link}</code>
+      <button
+        type="button"
+        disabled={!!task.busy}
+        onClick={() =>
+          task.run("Copying", async () => {
+            await navigator.clipboard.writeText(link);
+            return "Link copied.";
+          })
+        }
+      >
+        Copy link
+      </button>
+      <p className="warn">Back up your invoices below. Only this browser holds the secret that lets you collect the payment.</p>
+      <TaskStatus task={task} />
+    </section>
+  );
+}
+
+function Funds({ wallet }: { wallet: Connected }) {
+  const task = useTask();
   const [notes, setNotes] = useState<Note[]>([]);
   const [to, setTo] = useState("");
   const [looked, setLooked] = useState(false);
@@ -47,58 +118,8 @@ function Desk({ wallet }: { wallet: Connected }) {
       setLooked(true);
     });
 
-  function createInvoice(form: FormData) {
-    void task.run("Making the invoice", async () => {
-      const request = await wallet.session.generatePaymentRequest({
-        amount: toHex(parseEther(String(form.get("amount")))),
-        tokenId: BNB.native,
-      });
-      const code = encodeInvoice({
-        v: 1,
-        from: String(form.get("from")),
-        memo: String(form.get("memo")),
-        request: serializePaymentRequest(request),
-      });
-      setLink(`${location.origin}${location.pathname}#/pay?i=${code}`);
-    });
-  }
-
   return (
     <>
-      <form className="panel" action={createInvoice}>
-        <label>
-          Your name on the invoice
-          <input name="from" required maxLength={60} autoComplete="organization" />
-        </label>
-        <label>
-          What it is for
-          <input name="memo" maxLength={200} />
-        </label>
-        <label>
-          Amount in BNB
-          <input name="amount" required inputMode="decimal" pattern="\d+(\.\d{1,18})?" />
-        </label>
-        <button disabled={!!task.busy}>Create payment link</button>
-      </form>
-
-      {link && (
-        <section className="panel">
-          <p>Send this link to the person paying you.</p>
-          <code className="wrap">{link}</code>
-          <button
-            disabled={!!task.busy}
-            onClick={() =>
-              task.run("Copying", async () => {
-                await navigator.clipboard.writeText(link);
-                return "Link copied.";
-              })
-            }
-          >
-            Copy link
-          </button>
-        </section>
-      )}
-
       <section className="panel">
         <h2>Your funds in the pool</h2>
         <button onClick={refresh} disabled={!!task.busy}>
@@ -143,19 +164,23 @@ function Desk({ wallet }: { wallet: Connected }) {
                 className="quiet"
                 disabled={!isAddress(to) || !!task.busy}
                 onClick={() => {
-                  if (!confirm(`Withdraw ${bnb(note.value)} to ${to}? This cannot be undone.`)) return;
+                  if (!confirm(`Withdraw ${bnb(note.value)}, less the relayer's fee, to ${to}? This cannot be undone.`)) return;
                   void task.run("Proving the withdrawal, then relaying it", async () => {
-                    const prepared = await wallet.session.prepareWithdraw({
-                      inputCommitments: [note.commitment],
-                      amount: note.value,
-                      tokenId: BNB.native,
-                      recipientAddress: to as `0x${string}`,
-                    });
-                    const option = prepared.relayerOptions[0];
-                    if (!option) throw new Error("No relayer can take this withdrawal right now.");
-                    await wallet.session.relayWithdraw(option);
+                    const value = BigInt(note.value);
+                    const amount = withdrawable(value, await estimateFee("receive", value));
+                    const prepare = async () => {
+                      const { relayerOptions } = await wallet.session.prepareWithdraw({
+                        inputCommitments: [note.commitment],
+                        amount: toHex(amount),
+                        tokenId: BNB.native,
+                        recipientAddress: to as `0x${string}`,
+                      });
+                      return relayerOptions[0];
+                    };
+                    await wallet.session.relayWithdraw(await freshOption(prepare));
                     await wallet.session.discoverNotes();
                     await loadNotes();
+                    return `${bnb(amount)} sent to ${short(to)}. The rest paid the relayer.`;
                   });
                 }}
               >

@@ -62,6 +62,12 @@ export interface Verdict {
 
 const same = (a: string, b: string): boolean => BigInt(a) === BigInt(b);
 
+/** The number the pool stores for a note. Change any input and it comes out different. */
+export function commitmentOf(note: Pick<Receipt["note"], "noteAddressHash" | "tokenId" | "value" | "label">, hash: ReceiptContext["hash"]): string {
+  const precommitment = hash([note.noteAddressHash, note.tokenId, note.value, "0x0"]) as `0x${string}`;
+  return hash([precommitment, note.label]);
+}
+
 /** The invoice the reader holds: its one-time codes and what it asked for. */
 export interface Billed {
   noteAddressHashes: string[];
@@ -72,8 +78,7 @@ export interface Billed {
 export async function verifyReceipt(receipt: Receipt, ctx: ReceiptContext, billed?: Billed): Promise<Verdict> {
   const { note, pool } = receipt;
   const knownPool = pool.chainId === ctx.chainId && same(pool.poolAddress, ctx.poolAddress) && same(pool.tokenId, note.tokenId) && same(note.tokenId, ctx.tokenId);
-  const precommitment = ctx.hash([note.noteAddressHash, note.tokenId, note.value, "0x0"]) as `0x${string}`;
-  const commitment = same(ctx.hash([precommitment, note.label]), note.commitment);
+  const commitment = same(commitmentOf(note, ctx.hash), note.commitment);
   const timestamp = knownPool && commitment ? await ctx.commitmentTimestamp(BigInt(note.commitment)) : 0n;
   const checks: Check[] = [
     { name: "A BNB payment in the Privacy Pools v2 pool on BNB Chain", ok: knownPool },

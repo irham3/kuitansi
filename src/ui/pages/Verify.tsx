@@ -1,19 +1,17 @@
 import type { PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { createPublicClient, http } from "viem";
+import { useEffect, useEffectEvent, useState } from "react";
+import { createPublicClient, formatEther, http } from "viem";
 import { bsc } from "viem/chains";
 import { decodeInvoice } from "../../core/invoice";
-import { receiptSchema, verifyReceipt, type Receipt, type Verdict } from "../../core/receipt";
+import { commitmentOf, receiptSchema, verifyReceipt, type Receipt, type Verdict } from "../../core/receipt";
 import { sampleReceipt } from "../../core/sample";
 import { BNB, COMMITMENTS_ABI } from "../../pool/bnb";
 import { endpoints } from "../../pool/config";
+import { ends } from "../desk/sampleCheck";
+import { useOnDesk, type CheckText } from "../desk/state";
 import { Slip } from "../Slip";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
-
-gsap.registerPlugin(useGSAP);
 
 async function check(receiptText: string, invoiceLink: string) {
   const { parsePaymentRequest, PoseidonHashService } = await import("@0xbow/privacy-pools-v2-sdk");
@@ -38,12 +36,36 @@ async function check(receiptText: string, invoiceLink: string) {
     },
     billed,
   );
-  return { receipt, verdict };
+  const sum = commitmentOf(receipt.note, (inputs) => hasher.hash(inputs));
+  return { receipt, verdict, sum };
+}
+
+type Result = Awaited<ReturnType<typeof check>>;
+
+const failures: Record<string, string> = {
+  "A BNB payment in the Privacy Pools v2 pool on BNB Chain": "ANOTHER POOL",
+  "Amount and token match the note": "THE NUMBERS DIFFER",
+  "The pool holds this note on chain": "NOT ON BNB CHAIN",
+};
+
+/** The checked file as the desk shows it. */
+function onDesk({ receipt, verdict, sum }: Result): CheckText {
+  const failed = verdict.checks.find((item) => !item.ok);
+  const unnamed = verdict.recipient === "unproven";
+  return {
+    job: receipt.payment.memo || "Not stated",
+    amount: formatEther(BigInt(receipt.note.value)),
+    claimed: ends(receipt.note.commitment),
+    sum: ends(sum),
+    ok: verdict.ok,
+    stamp: !verdict.ok ? "NOT PROVEN" : unnamed ? "IN POOL" : "PAID",
+    reason: failed ? (failures[failed.name] ?? "A CHECK FAILED") : unnamed ? "RECIPIENT NOT SHOWN" : "INSIDE THE POOL",
+  };
 }
 
 function stampText(verdict: Verdict) {
   if (!verdict.ok) return "Not proven";
-  return verdict.recipient === "unproven" ? "In pool, recipient not shown" : "Paid · lunas";
+  return verdict.recipient === "unproven" ? "In pool, recipient not shown" : "Paid";
 }
 
 const samples = {
@@ -54,8 +76,8 @@ const samples = {
 export default function Verify({ sample }: { sample: string | null }) {
   const which = sample === "real" || sample === "forged" ? sample : null;
   const task = useTask();
-  const [result, setResult] = useState<{ receipt: Receipt; verdict: Verdict } | null>(null);
-  const stamp = useRef<HTMLParagraphElement>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  useOnDesk({ view: "check", ...(result && { check: onDesk(result) }) });
 
   const verify = (text: string, invoice: string) =>
     task.run("Checking against BNB Chain", async () => {
@@ -68,16 +90,6 @@ export default function Verify({ sample }: { sample: string | null }) {
     if (which) void verify(JSON.stringify(sampleReceipt(which === "forged")), "");
   });
   useEffect(() => runSample(), []);
-
-  useGSAP(
-    () => {
-      if (!stamp.current) return;
-      gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from(stamp.current, { scale: 1.8, opacity: 0, rotate: -18, duration: 0.45, ease: "power4.in" });
-      });
-    },
-    { dependencies: [result] },
-  );
 
   return (
     <>
@@ -108,7 +120,7 @@ export default function Verify({ sample }: { sample: string | null }) {
       </p>
       {result && (
         <>
-          <p ref={stamp} className={result.verdict.ok ? "stamp" : "stamp bad"}>
+          <p className={result.verdict.ok ? "stamp" : "stamp bad"}>
             {stampText(result.verdict)}
           </p>
           <ul className="checks">
