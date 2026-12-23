@@ -12,7 +12,7 @@
 Private invoices on BNB Chain: get paid without showing your wallet, and prove one payment without showing the rest.
 
 **Live:** https://kuitansi-theta.vercel.app (BNB Chain mainnet, real funds, not audited)
-**Demo video:** not recorded yet.
+**Demo video:** recorded, not uploaded yet.
 
 "Kuitansi" is Indonesian for a receipt. Built on [Privacy Pools v2](https://docs.privacypools.com) for the BNB Privacy Hackathon.
 
@@ -86,7 +86,7 @@ The last row is a real limit of the protocol. The app warns before it happens. S
 | Demonstrate the private flow on BNB Chain | [`e2e/fork.ts`](e2e/fork.ts) runs it on a fork of BNB mainnet | **Not yet on mainnet** |
 | Public repo with setup and working demo | This repo, [Run it](#run-it), live link above | Met |
 | Contract addresses | [Contracts](#contracts). We deploy none | Met |
-| Video up to 3 minutes | | **Not recorded yet** |
+| Video up to 3 minutes | Recorded (1:28) | **Not uploaded yet** |
 | Write-up: user problem, SDK features, what stays private | [docs/submission.md](docs/submission.md) | Met |
 | Real-world usefulness (30%) | [The problem](#the-problem): invoices for freelancers and small studios | |
 | Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Fee limits are in [known issues](#known-issues) |
