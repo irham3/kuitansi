@@ -1,10 +1,19 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, runnerImport, type Plugin } from "vite";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import vercel from "./vercel.json" with { type: "json" };
 
+/** Puts the front page into the HTML, so it reads without JavaScript. */
+const frontPage: Plugin = {
+  name: "front-page",
+  async transformIndexHtml(html) {
+    const { module } = await runnerImport<{ frontPage: () => string }>("./src/ui/prerender.tsx");
+    return html.replace("<!--page-->", module.frontPage);
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), nodePolyfills({ include: ["buffer", "crypto", "stream", "util", "events", "path"], globals: { Buffer: true, process: true } })],
+  plugins: [frontPage, react(), nodePolyfills({ include: ["buffer", "crypto", "stream", "util", "events", "path"], globals: { Buffer: true, process: true } })],
   resolve: {
     alias: {
       "fs/promises": new URL("./src/pool/node-only.ts", import.meta.url).pathname,

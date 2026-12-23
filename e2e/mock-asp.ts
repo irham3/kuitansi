@@ -67,7 +67,9 @@ export async function startMockAsp(forkBlock: bigint, port: number) {
     close: () => server.close(),
     enableDevApprove(handler: (label: Hex, commitment: Hex) => Promise<void>) {
       onDevApprove = handler;
-      // The mock indexes no local leaves, so a new session must read them from the fork.
+    },
+    /** The mock indexes no local leaves. Call this before opening a new session, so it reads them from the fork. */
+    rewindSnapshot() {
       snapshot["snapshotBlockNumber"] = forkBlock.toString();
     },
     /**

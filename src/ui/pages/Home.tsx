@@ -1,56 +1,46 @@
-import { useState } from "react";
-import { Copies } from "../home/Copies";
-import { Route } from "../home/Route";
-import { Weave } from "../home/Weave";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useRef } from "react";
+import { checkSample } from "../desk/sampleCheck";
+import { exampleInvoice, getDesk, showOnDesk, travel, useOnDesk } from "../desk/state";
+import { CheckStation } from "../home/CheckStation";
+import { Hero } from "../home/Hero";
+import { Limits } from "../home/Limits";
+import { PoolStation } from "../home/PoolStation";
+import { reducedMotion } from "../smooth";
 
-const limits = [
-  ["Your deposit", "Deposits are public, and approval by the pool's compliance provider can take up to 7 days.", "Deposit early, and more than one invoice."],
-  ["A shared payer", "Receipts paid from one deposit carry the same tag.", "Use a fresh deposit. The app warns you before reusing one."],
-  ["Amounts and timing", "The pool is young. With few people in it, a matching amount can hint at who paid.", "Avoid withdrawing the exact sum right after you are paid."],
-] as const;
+gsap.registerPlugin(useGSAP, ScrollTrigger);
+
+const start = { view: "home", station: 0, invoice: exampleInvoice, mark: "none", reader: "client", pool: 0, check: checkSample(5) } as const;
 
 export default function Home() {
-  const [reader, setReader] = useState<string>("client");
+  const page = useRef<HTMLDivElement>(null);
+  useOnDesk(start);
+
+  useGSAP(
+    () => {
+      const still = reducedMotion();
+      const go = (at: number) => {
+        travel.at = still ? Math.round(at) : at;
+        const station = Math.round(at) as 0 | 1 | 2;
+        if (getDesk().view === "home" && getDesk().station !== station) showOnDesk({ station });
+      };
+      ScrollTrigger.create({ trigger: "#how", start: "top 88%", end: "top top", onUpdate: (self) => go(self.progress) });
+      ScrollTrigger.create({ trigger: "#check", start: "top 88%", end: "top top", onUpdate: (self) => (self.progress > 0 || travel.at > 1) && go(1 + self.progress) });
+      ScrollTrigger.create({ trigger: "#limits", start: "top top", end: "max", onToggle: (self) => (travel.covered = self.isActive) });
+      if (!still) gsap.from(".ledger", { rotate: -2.4, y: 120, ease: "none", scrollTrigger: { trigger: "#limits", start: "top bottom", end: "top 25%", scrub: 0.6 } });
+      return () => Object.assign(travel, { at: 0, covered: false });
+    },
+    { scope: page },
+  );
+
   return (
-    <>
-      <section className="hero">
-        <Weave />
-        <div>
-          <h1>Get paid on BNB Chain without handing over your wallet</h1>
-          <p className="lead">
-            Send an invoice, get paid inside Privacy Pools v2, and hand your accountant a receipt for that one payment.
-          </p>
-          <p className="actions">
-            <a className="button" href="#/request">
-              Create an invoice
-            </a>
-            <a href="#/verify?sample=real">Check a sample receipt</a>
-          </p>
-        </div>
-        <Copies reader={reader} onRead={setReader} />
-      </section>
-      <Route />
-      <section className="limits">
-        <h2>What it cannot hide</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">What shows</th>
-              <th scope="col">Why</th>
-              <th scope="col">What you can do</th>
-            </tr>
-          </thead>
-          <tbody>
-            {limits.map(([what, why, action]) => (
-              <tr key={what}>
-                <th scope="row">{what}</th>
-                <td>{why}</td>
-                <td>{action}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </>
+    <div ref={page} className="home">
+      <Hero />
+      <PoolStation />
+      <CheckStation />
+      <Limits />
+    </div>
   );
 }

@@ -12,8 +12,10 @@ import { chooseNote, recordPayment } from "../src/core/lineage";
 import { verifyReceipt } from "../src/core/receipt";
 import { BNB, COMMITMENTS_ABI } from "../src/pool/bnb";
 import { payeeReceipt, payerReceipt } from "../src/pool/receipt";
+import { estimateFee, freshOption, withdrawable } from "../src/pool/relay";
 import { fetchRelayer, openSession } from "../src/pool/session";
 import { startMockAsp } from "./mock-asp";
+import { startMockRelayer } from "./mock-relayer";
 
 const fork = await startFork(process.env["FORK_URL"] ?? "https://bsc-mainnet.public.blastapi.io", 8747);
 const rpcUrl = fork.url;
@@ -36,11 +38,11 @@ const forkBlock = await client.getBlockNumber();
 // upstream RPC, whose eth_getLogs is the slow and rate-limited part.
 await anvil.mine({ blocks: 1 });
 const asp = await startMockAsp(forkBlock + 1n, 8746);
-const relayers = [await fetchRelayer()];
+const relayer = await startMockRelayer(await fetchRelayer(), rpcUrl, 8745);
+const relayers = [relayer.info];
 const circuitArtifactsDir = process.env["CIRCUITS_DIR"];
 
-async function user() {
-  const account = privateKeyToAccount(generatePrivateKey());
+async function user(account = privateKeyToAccount(generatePrivateKey())) {
   await anvil.setBalance({ address: account.address, value: parseEther("1") });
   const wallet = createWalletClient({ account, chain: bsc, transport });
   const session = await openSession(wallet, account.address, { rpcUrl, aspUrl: asp.url }, { relayers, circuitArtifactsDir });
@@ -117,25 +119,53 @@ const change = (await payer.session.exportAccount()).notes.filter((n) => n.statu
 const second = chooseNote(change, payer.account.address, parseEther("0.001"), book);
 must(second && second.linkedTo.length === 1, "change from the same deposit is flagged as linking the two payees");
 
-// The hosted relayer only talks to mainnet, so the fork takes the self-submitted
-// exit: the vault pays whichever wallet sends the proof (the "processor").
-step("proving the withdrawal");
-const withdrawal = await payee.session.prepareWithdraw({
-  inputCommitments: [received[0]!.commitment],
-  amount: received[0]!.value,
-  tokenId: BNB.native,
-  recipientAddress: payee.account.address,
-  processorAddress: payee.account.address,
-});
-const beforeExit = await client.getBalance({ address: payee.account.address });
-const exitHash = await createWalletClient({ account: payee.account, chain: bsc, transport }).sendTransaction({
-  to: withdrawal.transactTx.to,
-  data: withdrawal.transactTx.data,
-  value: BigInt(withdrawal.transactTx.value),
-});
-const exit = await client.waitForTransactionReceipt({ hash: exitHash });
-const gained = (await client.getBalance({ address: payee.account.address })) - beforeExit + exit.gasUsed * exit.effectiveGasPrice;
-must(gained === parseEther("0.005"), "payee exited with exactly 0.005 BNB");
+step("proving a second payment, sent by the relayer");
+const relayedRequest = await payee.session.generatePaymentRequest({ amount: toHex(parseEther("0.004")), tokenId: BNB.native });
+const relayed = await payer.session.prepareFulfillPaymentRequest({ paymentRequest: relayedRequest, inputCommitments: [second!.note.commitment] });
+must(relayed.relayOptions[0], "relayer quoted the payment");
+const relayedTx = await payer.session.relayTransfer(relayed.relayOptions[0]!);
+const onChain = await client.getTransaction({ hash: relayedTx.txReceipt.txHash as `0x${string}` });
+must(onChain.from.toLowerCase() === relayer.info.address.toLowerCase(), "relayer sent the payment, not the payer");
+const { logs } = await client.getTransactionReceipt({ hash: onChain.hash });
+const trace = [onChain.input, ...logs.flatMap((log) => [...log.topics, log.data])].join().toLowerCase();
+must(![payer, payee].some(({ account }) => trace.includes(account.address.slice(2).toLowerCase())), "neither wallet appears in the relayed payment");
+must((await verifyReceipt(payerReceipt(relayed, onChain.hash, "Invoice 002"), context, relayedRequest)).ok, "relayed payment's receipt verifies");
+
+// A second device: same wallet, empty storage. Invoice notes need the sealed backup.
+const backup = await payee.session.exportAccountSealed("correct horse battery");
+asp.rewindSnapshot();
+const restored = await user(payee.account);
+const activeNotes = async () => {
+  await restored.session.discoverNotes();
+  return (await restored.session.exportAccount()).notes.filter((n) => n.status === "ACTIVE");
+};
+must((await activeNotes()).length === 0, "a new device cannot see invoice payments without the backup");
+await restored.session.importAccountSealed(backup, "correct horse battery");
+const recovered = await activeNotes();
+must(recovered.length === 2, "sealed backup brings both payments back");
+
+step("proving the withdrawal, sent by the relayer");
+const destination = privateKeyToAccount(generatePrivateKey()).address;
+const leaving = recovered.find((n) => BigInt(n.value) === parseEther("0.005"))!;
+const prepareExit = async (amount: bigint) => {
+  const { relayerOptions } = await restored.session.prepareWithdraw({
+    inputCommitments: [leaving.commitment],
+    amount: toHex(amount),
+    tokenId: BNB.native,
+    recipientAddress: destination,
+  });
+  return relayerOptions[0];
+};
+const whole = BigInt(leaving.value);
+const refusal = await restored.session.relayWithdraw(await freshOption(() => prepareExit(whole))).then(() => "", String);
+must(refusal.includes("Insufficient value"), "a whole note cannot leave through the relayer: the fee comes on top");
+
+const leavingAmount = withdrawable(whole, await estimateFee("receive", whole));
+const exit = await restored.session.relayWithdraw(await freshOption(() => prepareExit(leavingAmount)));
+const exitTx = await client.getTransaction({ hash: exit.txHash as `0x${string}` });
+must(exitTx.from.toLowerCase() === relayer.info.address.toLowerCase(), "relayer sent the withdrawal, not the payee");
+const arrived = await client.getBalance({ address: destination });
+must(arrived === leavingAmount, `an empty wallet received exactly ${formatEther(arrived)} BNB`);
 
 // KEEP_DIR leaves the fork running for a browser session against it (see README).
 const keep = process.env["KEEP_DIR"];
@@ -150,6 +180,7 @@ if (keep) {
   await new Promise(() => {});
 }
 asp.close();
+relayer.close();
 fork.stop();
 step("done");
 process.exit(0);

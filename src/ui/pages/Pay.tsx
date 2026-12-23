@@ -1,12 +1,14 @@
 import { parsePaymentRequest, type Note, type PaymentRequest, type PrepareTransferResult } from "@0xbow/privacy-pools-v2-sdk";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseEther, toHex } from "viem";
 import { decodeInvoice, type Invoice } from "../../core/invoice";
 import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../core/lineage";
 import { receiptSchema, type Receipt } from "../../core/receipt";
 import { BNB, isBnb } from "../../pool/bnb";
 import { payerReceipt } from "../../pool/receipt";
+import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
+import { exampleOnDesk, useOnDesk } from "../desk/state";
 import { bnb, download, short } from "../format";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
@@ -25,15 +27,32 @@ export default function Pay({ code }: { code: string }) {
     }
   }, [code]);
 
-  if (!invoice) {
-    return (
+  return invoice ? <Bill invoice={invoice} /> : <Damaged />;
+}
+
+function Damaged() {
+  useOnDesk(exampleOnDesk);
+  return (
       <>
         <h1>Pay an invoice</h1>
-        <p>Open the payment link you were sent. This one is missing or damaged.</p>
+        <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay.</p>
+        <p>
+          <a href="#/request">Create an invoice of your own</a>
+        </p>
       </>
-    );
-  }
+  );
+}
 
+type OpenInvoice = Invoice & { payment: PaymentRequest };
+
+function Bill({ invoice }: { invoice: OpenInvoice }) {
+  const [paid, setPaid] = useState(false);
+  useOnDesk({
+    view: "invoice",
+    reader: "client",
+    mark: paid ? "paid" : "none",
+    invoice: { from: invoice.from, job: invoice.memo, amount: formatEther(BigInt(invoice.payment.amount)) },
+  });
   return (
     <>
       <h1>
@@ -41,18 +60,24 @@ export default function Pay({ code }: { code: string }) {
       </h1>
       {invoice.memo && <p>{invoice.memo}</p>}
       <Connect why="Connect the wallet you pay from. The person you pay will not learn its address.">
-        {(wallet) => <Counter wallet={wallet} invoice={invoice} />}
+        {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setPaid} />}
       </Connect>
     </>
   );
 }
 
-interface Props {
-  wallet: Connected;
-  invoice: Invoice & { payment: PaymentRequest };
+function feeOf(prepared: PrepareTransferResult): bigint | undefined {
+  const fee = prepared.relayOptions[0]?.selectedQuote.quote.feeCommitment.feeAmount;
+  return fee === undefined ? undefined : BigInt(fee);
 }
 
-function Counter({ wallet, invoice }: Props) {
+interface Props {
+  wallet: Connected;
+  invoice: OpenInvoice;
+  onPaid: (paid: boolean) => void;
+}
+
+function Counter({ wallet, invoice, onPaid }: Props) {
   const task = useTask();
   const bookKey = `kuitansi-lineage-${wallet.address.toLowerCase()}`;
   const [choice, setChoice] = useState<Choice<Note> | null>(null);
@@ -65,6 +90,7 @@ function Counter({ wallet, invoice }: Props) {
     const saved = localStorage.getItem(receiptKey);
     return saved ? (receiptSchema.safeParse(JSON.parse(saved)).data ?? null) : null;
   });
+  useEffect(() => onPaid(receipt !== null), [receipt, onPaid]);
   const book = (): LineageBook => JSON.parse(localStorage.getItem(bookKey) ?? "{}") as LineageBook;
   const amount = BigInt(invoice.payment.amount);
 
@@ -73,36 +99,48 @@ function Counter({ wallet, invoice }: Props) {
       await wallet.session.discoverNotes();
       const notes = (await wallet.session.exportAccount()).notes.filter((n) => isBnb(n.tokenId));
       setPending(notes.filter((n) => n.status === "PENDING"));
-      setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, amount, book()));
+      // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
+      const fee = await estimateFee("transfer", amount).catch(() => 0n);
+      setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, amount + withMargin(fee), book()));
       setPrepared(null);
       setLooked(true);
     });
 
-  const prove = () =>
-    task.run("Proving the payment on your device", async () => {
-      setPrepared(
-        await wallet.session.prepareFulfillPaymentRequest({
-          paymentRequest: invoice.payment,
-          inputCommitments: [choice!.note.commitment],
-        }),
-      );
+  const prepare = () =>
+    wallet.session.prepareFulfillPaymentRequest({
+      paymentRequest: invoice.payment,
+      inputCommitments: [choice!.note.commitment],
     });
+
+  const prove = () => task.run("Proving the payment on your device", async () => setPrepared(await prepare()));
 
   const send = (viaRelayer: boolean) =>
     task.run("Sending", async () => {
-      const relay = prepared!.relayOptions[0];
-      if (viaRelayer && !relay) throw new Error("No relayer can take this payment right now.");
+      let ready = prepared!;
+      if (viaRelayer) {
+        const agreed = feeOf(ready);
+        const option = await freshOption(async () => {
+          const option = ready.relayOptions[0];
+          if (option && isFresh(option)) return option;
+          ready = await prepare();
+          return ready.relayOptions[0];
+        });
+        if (agreed !== undefined && !withinAgreed(option, agreed)) {
+          setPrepared(ready);
+          return "The relayer's fee went up while you waited. Check the new fee, then press Pay privately again.";
+        }
+      }
       // Recorded before sending: a failed confirmation must not lose the warning.
       localStorage.setItem(bookKey, JSON.stringify(recordPayment(book(), choice!.note.label, invoice.from)));
       const result = viaRelayer
-        ? await wallet.session.relayTransfer(relay!)
-        : await wallet.session.executeTransfer(prepared!.executeOptions);
-      const paid = payerReceipt(prepared!, result.txReceipt.txHash, invoice.memo);
+        ? await wallet.session.relayTransfer(ready.relayOptions[0]!)
+        : await wallet.session.executeTransfer(ready.executeOptions);
+      const paid = payerReceipt(ready, result.txReceipt.txHash, invoice.memo);
       localStorage.setItem(receiptKey, JSON.stringify(paid));
       setReceipt(paid);
     });
 
-  const fee = prepared?.relayOptions[0]?.selectedQuote.quote.feeCommitment.feeAmount;
+  const fee = prepared ? feeOf(prepared) : undefined;
 
   if (receipt) {
     return (
@@ -155,7 +193,7 @@ function Counter({ wallet, invoice }: Props) {
             <p>
               {fee === undefined
                 ? "No relayer quoted a fee."
-                : `Relayer fee: ${formatEther(BigInt(fee))} BNB. The relayer submits, so your wallet does not appear on chain.`}
+                : `Relayer fee: ${formatEther(fee)} BNB. The relayer submits, so your wallet does not appear on chain.`}
             </p>
             <button onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
               Pay privately

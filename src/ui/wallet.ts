@@ -27,7 +27,11 @@ export async function walletClient(): Promise<WalletClient<Transport, Chain, Acc
   const provider = createWalletClient({ chain: bsc, transport: custom(window.ethereum) });
   const [address] = await provider.requestAddresses();
   if (!address) throw new Error("The wallet shared no account.");
-  if ((await provider.getChainId()) !== bsc.id) await provider.switchChain({ id: bsc.id });
+  if ((await provider.getChainId()) !== bsc.id) {
+    await provider.switchChain({ id: bsc.id }).catch((cause: unknown) => {
+      throw new Error("Kuitansi works on BNB Chain only. Switch the network in your wallet, then connect again.", { cause });
+    });
+  }
   return createWalletClient({ account: address, chain: bsc, transport: custom(window.ethereum) }) as unknown as WalletClient<
     Transport,
     Chain,
