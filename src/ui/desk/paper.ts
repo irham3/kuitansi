@@ -10,7 +10,7 @@ interface Reader {
   id: ReaderId;
   tab: string;
   title: string;
-  /** What each line says to this reader. A missing line is blocked out. */
+  /** What each line says to this reader. A missing line is blocked out, an empty deposit is left off. */
   lines: Partial<Record<"from" | "job" | "to" | "payer" | "deposit", string>>;
   blocked: string;
   note: string;
@@ -22,7 +22,7 @@ const you = "0x7a3f…c21e";
 const deposit = "deposit 0x0c97…e31d";
 
 export const readers: Reader[] = [
-  { id: "client", tab: "Your client", title: "Your client's copy", lines: { from: "", job: "", payer: "their own wallet", deposit: "their own deposit" }, blocked: "hidden from your client", note: "Your client sees the job and the amount. Your wallet is blocked out", paper: "#fbf9f2", ink: "#1c4796" },
+  { id: "client", tab: "Your client", title: "Your client's copy", lines: { from: "", job: "", payer: "your client's own wallet", deposit: "" }, blocked: "hidden from your client", note: "Your client sees the job and the amount. Your wallet is blocked out", paper: "#fbf9f2", ink: "#1c4796" },
   { id: "you", tab: "You", title: "Your copy", lines: { from: "", job: "", to: you, deposit }, blocked: "hidden from you", note: "You see the money and which deposit paid you. Your client's wallet is blocked out", paper: "#f6bccb", ink: "#7d1f42" },
   { id: "accountant", tab: "Your accountant", title: "Your accountant's copy", lines: { job: "", to: you, deposit }, blocked: "not in the receipt", note: "Your accountant can check this one payment, and gets nothing about the others", paper: "#f7d766", ink: "#604204" },
 ];
@@ -122,8 +122,7 @@ function heading(g: CanvasRenderingContext2D, title: string, side: string, paper
 
 function line(g: CanvasRenderingContext2D, label: string, y: number, ink: string) {
   g.fillStyle = ink;
-  g.font = body(60, 700);
-  g.fillText(label, 90, y);
+  fit(g, label, 90, y, 370, 60, (px) => body(px, 700));
   g.globalAlpha = 0.5;
   for (let x = 480; x < SHEET.w - 90; x += 14) g.fillRect(x, y + 16, 6, 3);
   g.globalAlpha = 1;
@@ -183,6 +182,7 @@ export function drawInvoice(c: HTMLCanvasElement, id: ReaderId, text: InvoiceTex
   stock(g, SHEET.w, SHEET.h, paper, "#5a461e");
   heading(g, "Invoice", reader.title, paper, ink);
   rows.forEach(([key, label], index) => {
+    if (key === "deposit" && reader.lines.deposit === "") return;
     const y = 290 + index * 112;
     line(g, label, y, ink);
     const known = reader.lines[key];
@@ -261,7 +261,7 @@ export function drawRecord(c: HTMLCanvasElement, lines: RecordLine[]): void {
   });
 }
 
-export function drawCheck(c: HTMLCanvasElement, check: CheckText): void {
+export function drawCheck(c: HTMLCanvasElement, check: CheckText | null): void {
   const g = context(c);
   const paper = "#fbf9f2";
   const ink = "#1c4796";
@@ -273,7 +273,14 @@ export function drawCheck(c: HTMLCanvasElement, check: CheckText): void {
     g.fillStyle = color;
     fit(g, value, 496, y + 4, SHEET.w - 600, px, hand);
   };
-  write("For", check.job, 300, 86);
+  if (!check) {
+    g.fillStyle = ink;
+    g.font = body(86, 700);
+    g.fillText("Waiting for a receipt file", 90, 440);
+    perforate(g);
+    return;
+  }
+  write(check.example ? "For" : "Memo, unproven", check.job, 300, 86);
   write("Amount", `${check.amount} BNB`, 430, 108);
   write("Pool number", check.claimed, 570, 86);
   write("Sum gives", check.sum, 700, 86, check.claimed === check.sum ? PEN : ALARM);
@@ -282,10 +289,11 @@ export function drawCheck(c: HTMLCanvasElement, check: CheckText): void {
 }
 
 /** The end of both numbers, large, as the magnifier shows them. */
-export function drawLens(c: HTMLCanvasElement, check: CheckText): void {
+export function drawLens(c: HTMLCanvasElement, check: CheckText | null): void {
   const g = context(c);
   g.fillStyle = "#fffdf6";
   g.fillRect(0, 0, 512, 512);
+  if (!check) return;
   g.textAlign = "center";
   g.fillStyle = "#4a505c";
   g.font = body(46, 700);

@@ -22,6 +22,7 @@ export function checkSample(thousandths: number): CheckText {
   const sum = commitmentOf({ ...note, value: toHex(BigInt(thousandths) * 10n ** 15n) }, hash);
   const ok = BigInt(sum) === BigInt(note.commitment);
   return {
+    example: true,
     job: "Logo design",
     amount: (thousandths / 1000).toFixed(3),
     claimed: ends(note.commitment),

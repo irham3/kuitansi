@@ -10,6 +10,8 @@ export interface InvoiceText {
   amount: string;
 }
 export interface CheckText {
+  /** Our own sample. In a visitor's file the memo is only what the issuer wrote. */
+  example: boolean;
   job: string;
   amount: string;
   claimed: string;

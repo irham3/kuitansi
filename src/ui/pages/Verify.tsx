@@ -32,7 +32,9 @@ async function check(receiptText: string, invoiceLink: string) {
       tokenId: BNB.native,
       hash: (inputs) => hasher.hash(inputs),
       commitmentTimestamp: (commitment) =>
-        client.readContract({ address: BNB.deployment.poolAddress, abi: COMMITMENTS_ABI, functionName: "commitments", args: [commitment] }),
+        client.readContract({ address: BNB.deployment.poolAddress, abi: COMMITMENTS_ABI, functionName: "commitments", args: [commitment] }).catch((cause: unknown) => {
+          throw new Error("BNB Chain did not answer, so nothing was proven. Check your connection and try again.", { cause });
+        }),
     },
     billed,
   );
@@ -53,6 +55,7 @@ function onDesk({ receipt, verdict, sum }: Result): CheckText {
   const failed = verdict.checks.find((item) => !item.ok);
   const unnamed = verdict.recipient === "unproven";
   return {
+    example: false,
     job: receipt.payment.memo || "Not stated",
     amount: formatEther(BigInt(receipt.note.value)),
     claimed: ends(receipt.note.commitment),
@@ -77,7 +80,7 @@ export default function Verify({ sample }: { sample: string | null }) {
   const which = sample === "real" || sample === "forged" ? sample : null;
   const task = useTask();
   const [result, setResult] = useState<Result | null>(null);
-  useOnDesk({ view: "check", ...(result && { check: onDesk(result) }) });
+  useOnDesk({ view: "check", check: result ? onDesk(result) : null });
 
   const verify = (text: string, invoice: string) =>
     task.run("Checking against BNB Chain", async () => {

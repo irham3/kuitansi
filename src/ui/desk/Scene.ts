@@ -8,7 +8,7 @@ import { isExample, travel, type CheckText, type DeskState, type ReaderId } from
 
 const POOL_Z = 27;
 const CHECK_Z = 54;
-const STAMP_REST = { x: 4.65, y: 0.31, z: -0.75, turn: -0.16 };
+const STAMP_REST = { x: 4.45, y: 0.31, z: -0.75, turn: -0.16 };
 
 interface Pose {
   x: number;
@@ -78,7 +78,7 @@ export class Scene {
     this.build();
     this.write(state);
     this.drawRecords(state);
-    if (state.check) this.drawCheck(state.check);
+    this.drawCheck(state.check);
     Object.assign(this.app, appPlace(state));
     if (state.reader !== "client") this.tear(state.reader);
     this.setPool(state.pool, true);
@@ -103,7 +103,9 @@ export class Scene {
     });
     const pad = place(makeInkPad(this.m), STAMP_REST.x, 0, STAMP_REST.z - 0.05, this.scene);
     pad.rotation.y = STAMP_REST.turn;
+    pad.visible = !this.narrow;
     this.stamp.name = "stamp";
+    this.stamp.scale.setScalar(0.85);
     this.stamp.position.set(STAMP_REST.x, STAMP_REST.y, STAMP_REST.z);
     this.stamp.rotation.y = STAMP_REST.turn;
     this.scene.add(this.stamp);
@@ -149,7 +151,7 @@ export class Scene {
     }
     if (next.reader !== before.reader) this.tear(next.reader);
     if (next.pool !== before.pool) this.setPool(next.pool, next.pool === 0);
-    if (next.check && next.check !== before.check) this.showCheck(next.check, before.check?.ok !== next.check.ok);
+    if (next.check !== before.check) this.showCheck(next.check, next.check !== null && before.check?.ok !== next.check.ok);
   }
 
   private write(state: DeskState): void {
@@ -162,7 +164,7 @@ export class Scene {
     drawRecord(this.record, recordFor(state.mark === "paid" ? 2 : 0, false));
     this.recordMap.needsUpdate = true;
   }
-  private drawCheck(check: CheckText): void {
+  private drawCheck(check: CheckText | null): void {
     drawCheck(this.checkSheet.canvas, check);
     this.checkSheet.redrawn();
     drawLens(this.lens, check);
@@ -256,7 +258,7 @@ export class Scene {
     if (instant) timeline.progress(1);
   }
 
-  private showCheck(check: CheckText, press: boolean): void {
+  private showCheck(check: CheckText | null, press: boolean): void {
     const p = this.checkStamp.position;
     gsap.killTweensOf(p);
     if (!press || this.still) return this.drawCheck(check);

@@ -6,7 +6,7 @@ import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../
 import { receiptSchema, type Receipt } from "../../core/receipt";
 import { BNB, isBnb } from "../../pool/bnb";
 import { payerReceipt } from "../../pool/receipt";
-import { estimateFee, freshOption, isFresh, withMargin } from "../../pool/relay";
+import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
 import { exampleOnDesk, useOnDesk } from "../desk/state";
 import { bnb, download, short } from "../format";
@@ -119,14 +119,13 @@ function Counter({ wallet, invoice, onPaid }: Props) {
       let ready = prepared!;
       if (viaRelayer) {
         const agreed = feeOf(ready);
-        await freshOption(async () => {
+        const option = await freshOption(async () => {
           const option = ready.relayOptions[0];
           if (option && isFresh(option)) return option;
           ready = await prepare();
           return ready.relayOptions[0];
         });
-        const now = feeOf(ready);
-        if (agreed !== undefined && now !== undefined && now > withMargin(agreed)) {
+        if (agreed !== undefined && !withinAgreed(option, agreed)) {
           setPrepared(ready);
           return "The relayer's fee went up while you waited. Check the new fee, then press Pay privately again.";
         }

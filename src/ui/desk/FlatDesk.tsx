@@ -18,7 +18,7 @@ function Paper({ draw, size }: { draw: Draw; size: { w: number; h: number } }) {
 export function FlatDesk({ state }: { state: DeskState }) {
   const { view, station, check } = state;
   if (view === "check" || (view === "home" && station === 2)) {
-    return <div className="flat">{check && <Paper size={SHEET} draw={(c) => drawCheck(c, check)} />}</div>;
+    return <div className="flat"><Paper size={SHEET} draw={(c) => drawCheck(c, check)} /></div>;
   }
   if (view === "home" && station === 1) {
     return (

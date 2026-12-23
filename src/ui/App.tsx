@@ -21,7 +21,7 @@ const subscribe = (change: () => void) => {
 };
 
 const nav = [
-  ["#/request", "Get paid"],
+  ["#/request", "New invoice"],
   ["#/verify", "Check a receipt"],
 ] as const;
 

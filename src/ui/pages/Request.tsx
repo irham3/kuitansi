@@ -3,7 +3,7 @@ import { useState } from "react";
 import { parseEther, toHex, isAddress } from "viem";
 import { encodeInvoice } from "../../core/invoice";
 import { BNB, isBnb } from "../../pool/bnb";
-import { estimateFee, freshOption, withdrawable } from "../../pool/relay";
+import { estimateFee, freshOption, withdrawable, withinAgreed } from "../../pool/relay";
 import { Connect } from "../Connect";
 import { useOnDesk } from "../desk/state";
 import { bnb, download, short } from "../format";
@@ -111,6 +111,28 @@ function Funds({ wallet }: { wallet: Connected }) {
     setNotes(notes.filter((n) => n.status === "ACTIVE" && isBnb(n.tokenId)));
   };
 
+  const withdraw = (note: Note) =>
+    task.run("Asking the relayer for its fee, then proving the withdrawal", async () => {
+      const value = BigInt(note.value);
+      const fee = await estimateFee("receive", value);
+      const amount = withdrawable(value, fee);
+      if (!confirm(`Send ${bnb(amount)} to ${to}? The relayer's fee is ${bnb(fee)}. This cannot be undone.`)) return "Nothing was sent.";
+      const option = await freshOption(async () => {
+        const { relayerOptions } = await wallet.session.prepareWithdraw({
+          inputCommitments: [note.commitment],
+          amount: toHex(amount),
+          tokenId: BNB.native,
+          recipientAddress: to as `0x${string}`,
+        });
+        return relayerOptions[0];
+      });
+      if (!withinAgreed(option, fee)) throw new Error("The relayer raised its fee. Nothing was sent. Press Withdraw to see the new fee.");
+      await wallet.session.relayWithdraw(option);
+      await wallet.session.discoverNotes();
+      await loadNotes();
+      return `${bnb(amount)} sent to ${short(to)}.`;
+    });
+
   const refresh = () =>
     task.run("Reading your notes", async () => {
       await wallet.session.discoverNotes();
@@ -163,26 +185,7 @@ function Funds({ wallet }: { wallet: Connected }) {
               <button
                 className="quiet"
                 disabled={!isAddress(to) || !!task.busy}
-                onClick={() => {
-                  if (!confirm(`Withdraw ${bnb(note.value)}, less the relayer's fee, to ${to}? This cannot be undone.`)) return;
-                  void task.run("Proving the withdrawal, then relaying it", async () => {
-                    const value = BigInt(note.value);
-                    const amount = withdrawable(value, await estimateFee("receive", value));
-                    const prepare = async () => {
-                      const { relayerOptions } = await wallet.session.prepareWithdraw({
-                        inputCommitments: [note.commitment],
-                        amount: toHex(amount),
-                        tokenId: BNB.native,
-                        recipientAddress: to as `0x${string}`,
-                      });
-                      return relayerOptions[0];
-                    };
-                    await wallet.session.relayWithdraw(await freshOption(prepare));
-                    await wallet.session.discoverNotes();
-                    await loadNotes();
-                    return `${bnb(amount)} sent to ${short(to)}. The rest paid the relayer.`;
-                  });
-                }}
+                onClick={() => withdraw(note)}
               >
                 Withdraw
               </button>

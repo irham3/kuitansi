@@ -22,14 +22,18 @@ export const withMargin = (fee: bigint): bigint => (fee * 6n) / 5n;
 
 /** The relayer takes its fee on top of the amount, so a whole note can never leave. */
 export function withdrawable(value: bigint, fee: bigint): bigint {
+  if (fee < value && fee * 5n > value) throw new Error("The relayer asks for more than a fifth of this note. Nothing was sent. Try again later.");
   const amount = value - withMargin(fee);
   if (amount <= 0n) throw new Error("This note is smaller than the relayer's fee, so it cannot be withdrawn on its own.");
   return amount;
 }
 
 interface Quoted {
-  selectedQuote: { quote: { feeCommitment: { expiration: number } } };
+  selectedQuote: { quote: { feeCommitment: { expiration: number; feeAmount: string } } };
 }
+
+/** The person agreed to a fee. A later quote may move by the margin and no further. */
+export const withinAgreed = (option: Quoted, agreed: bigint): boolean => BigInt(option.selectedQuote.quote.feeCommitment.feeAmount) <= withMargin(agreed);
 
 /** The proof is made again when sending, so a quote needs this long left. */
 const NEEDED_MS = 40_000;
