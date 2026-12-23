@@ -12,6 +12,7 @@ import { chooseNote, recordPayment } from "../src/core/lineage";
 import { verifyReceipt } from "../src/core/receipt";
 import { BNB, COMMITMENTS_ABI } from "../src/pool/bnb";
 import { payeeReceipt, payerReceipt } from "../src/pool/receipt";
+import { estimateFee, freshOption, withdrawable } from "../src/pool/relay";
 import { fetchRelayer, openSession } from "../src/pool/session";
 import { startMockAsp } from "./mock-asp";
 import { startMockRelayer } from "./mock-relayer";
@@ -146,27 +147,21 @@ must(recovered.length === 2, "sealed backup brings both payments back");
 step("proving the withdrawal, sent by the relayer");
 const destination = privateKeyToAccount(generatePrivateKey()).address;
 const leaving = recovered.find((n) => BigInt(n.value) === parseEther("0.005"))!;
-const quoteExit = async (amount: bigint) => {
+const prepareExit = async (amount: bigint) => {
   const { relayerOptions } = await restored.session.prepareWithdraw({
     inputCommitments: [leaving.commitment],
     amount: toHex(amount),
     tokenId: BNB.native,
     recipientAddress: destination,
   });
-  must(relayerOptions[0], `relayer quoted a withdrawal of ${formatEther(amount)} BNB`);
-  return relayerOptions[0]!;
+  return relayerOptions[0];
 };
 const whole = BigInt(leaving.value);
-// Quotes last 60 seconds. A new session can spend that long downloading the circuits,
-// so the first call only warms them up.
-await quoteExit(whole);
-const tooMuch = await quoteExit(whole);
-const refusal = await restored.session.relayWithdraw(tooMuch).then(() => "", String);
+const refusal = await restored.session.relayWithdraw(await freshOption(() => prepareExit(whole))).then(() => "", String);
 must(refusal.includes("Insufficient value"), "a whole note cannot leave through the relayer: the fee comes on top");
 
-// Twice the quoted fee leaves room for a gas price change between the two quotes.
-const leavingAmount = whole - 2n * BigInt(tooMuch.selectedQuote.quote.feeAmount);
-const exit = await restored.session.relayWithdraw(await quoteExit(leavingAmount));
+const leavingAmount = withdrawable(whole, await estimateFee("receive", whole));
+const exit = await restored.session.relayWithdraw(await freshOption(() => prepareExit(leavingAmount)));
 const exitTx = await client.getTransaction({ hash: exit.txHash as `0x${string}` });
 must(exitTx.from.toLowerCase() === relayer.info.address.toLowerCase(), "relayer sent the withdrawal, not the payee");
 const arrived = await client.getBalance({ address: destination });

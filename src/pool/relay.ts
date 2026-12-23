@@ -1,0 +1,47 @@
+import type { Address } from "viem";
+import { BNB } from "./bnb";
+
+type Operation = "transfer" | "receive";
+// A fee estimate needs a recipient, and the relayer has no reason to learn ours early.
+const NOBODY = "0x000000000000000000000000000000000000dEaD";
+
+/** What the relayer would charge now, without committing to anything. */
+export async function estimateFee(operation: Operation, amount: bigint): Promise<bigint> {
+  const response = await fetch(`${BNB.relayerUrl}/v1/quote/evm/${BNB.chainId}/${operation}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ asset: BNB.native satisfies Address, commit: false, inputs: 1, ...(operation === "receive" && { recipient: NOBODY, extraGas: false, amount: amount.toString() }) }),
+  });
+  if (!response.ok) throw new Error(`The relayer did not quote a fee (HTTP ${response.status}). Try again in a minute.`);
+  const { feeAmount } = (await response.json()) as { feeAmount: string };
+  return BigInt(feeAmount);
+}
+
+/** The fee with a fifth on top, so a gas price change between two quotes does not break the payment. */
+export const withMargin = (fee: bigint): bigint => (fee * 6n) / 5n;
+
+/** The relayer takes its fee on top of the amount, so a whole note can never leave. */
+export function withdrawable(value: bigint, fee: bigint): bigint {
+  const amount = value - withMargin(fee);
+  if (amount <= 0n) throw new Error("This note is smaller than the relayer's fee, so it cannot be withdrawn on its own.");
+  return amount;
+}
+
+interface Quoted {
+  selectedQuote: { quote: { feeCommitment: { expiration: number } } };
+}
+
+/** The proof is made again when sending, so a quote needs this long left. */
+const NEEDED_MS = 40_000;
+export const isFresh = (option: Quoted, now = Date.now()): boolean => option.selectedQuote.quote.feeCommitment.expiration - now > NEEDED_MS;
+
+/**
+ * Quotes last about a minute. The first call can spend that long downloading
+ * circuits, so ask once more when little time is left.
+ */
+export async function freshOption<T extends Quoted>(prepare: () => Promise<T | undefined>): Promise<T> {
+  let option = await prepare();
+  if (option && !isFresh(option)) option = await prepare();
+  if (!option) throw new Error("No relayer can take this right now. Try again in a minute.");
+  return option;
+}

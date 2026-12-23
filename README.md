@@ -119,8 +119,8 @@ No mainnet transaction has been sent from this code yet, so there are no transac
 
 ## Known issues
 
-- **Withdrawing a whole note fails.** The relayer adds its fee on top of the amount, and the Withdraw button asks for the full note, so the SDK refuses with "Insufficient value". `npm run e2e` shows the refusal, and that a slightly smaller amount goes through.
-- **Relayer quotes last 60 seconds.** If you wait longer between "Prepare payment" and "Pay privately", or the first proof is slow because the circuits are still downloading, the app reports an expired fee. Press "Check again" and prepare the payment once more.
+- **A withdrawal is a little smaller than the note.** The relayer adds its fee on top of the amount, so the app withdraws the note minus the quoted fee and a 20% margin. The unused part of the margin stays in the pool as a small note.
+- **Relayer quotes last 60 seconds.** When a quote is close to expiry the app makes a new one, and it asks again if the fee went up by more than 20%.
 
 ## Run it
 
