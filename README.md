@@ -87,7 +87,7 @@ The last row is a real limit of the protocol. The app warns before it happens. S
 | Video up to 3 minutes | | **Not recorded yet** |
 | Write-up: user problem, SDK features, what stays private | This page | Met |
 | Real-world usefulness (30%) | [The problem](#the-problem): invoices for freelancers and small studios | |
-| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | Relayed calls and backup restore untested |
+| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Withdrawing a whole note fails, see [known issues](#known-issues) |
 | User experience (20%) | Payment link, one button per step, receipt check without a wallet | |
 | Privacy design (15%) | [What someone watching learns](#what-someone-watching-learns), [THREAT-MODEL.md](THREAT-MODEL.md), the reuse warning in [`lineage.ts`](src/core/lineage.ts) | |
 | Technical execution (10%) | Unit tests in [`test/`](test), the end-to-end fork run, CI | |
@@ -111,11 +111,16 @@ Every v2 note carries the `label` of the deposit that funded it, and the recipie
 | Pool, keystore, ASP registry contracts | BNB mainnet | Same contracts on a local fork |
 | ZK proofs (official circuits from IPFS) | Real | Real |
 | ASP (approval) | 0xbow | **Simulated**: serves the real snapshot, and the script publishes the root |
-| Relayer | 0xbow | **Not exercised**: the fork self-submits |
+| Relayer | 0xbow | **Partly simulated**: 0xbow's real quotes. A local stand-in then submits from the relayer's address on the fork |
 | Wallet | Your browser wallet | Throwaway keys |
 | Sample receipts on the verify page | **Made on a fork**, checked against mainnet | |
 
-No mainnet transaction has been sent from this code yet, so there are no transaction hashes to list. Relayed payment, relayed withdrawal and backup restore are untested.
+No mainnet transaction has been sent from this code yet, so there are no transaction hashes to list. 0xbow's relayer has never been asked to accept and submit one of our proofs.
+
+## Known issues
+
+- **Withdrawing a whole note fails.** The relayer adds its fee on top of the amount, and the Withdraw button asks for the full note, so the SDK refuses with "Insufficient value". `npm run e2e` shows the refusal, and that a slightly smaller amount goes through.
+- **Relayer quotes last 60 seconds.** If you wait longer between "Prepare payment" and "Pay privately", or the first proof is slow because the circuits are still downloading, the app reports an expired fee. Press "Check again" and prepare the payment once more.
 
 ## Run it
 
@@ -141,7 +146,7 @@ To check the code:
 npm run lint && npm test && npm run build
 ```
 
-`npm run e2e` runs the whole flow on a local fork of BNB Chain with no money: register two wallets, deposit, approve, pay an invoice privately, verify both receipts, reject a forged one and exit the pool. It needs [Foundry](https://getfoundry.sh) (`anvil`) and takes about two minutes. `FORK_URL` picks the upstream RPC. `KEEP_DIR=/some/folder npm run e2e` leaves the fork running and writes `dev.env`, so you can click through the app against it.
+`npm run e2e` runs the whole flow on a local fork of BNB Chain with no money: register two wallets, deposit, approve, pay one invoice from the wallet and one through the relayer, verify the receipts, reject a forged one, restore a sealed backup on a new device and withdraw through the relayer. It needs [Foundry](https://getfoundry.sh) (`anvil`) and takes about two minutes. `FORK_URL` picks the upstream RPC. `KEEP_DIR=/some/folder npm run e2e` leaves the fork running and writes `dev.env`, so you can click through the app against it.
 
 ## Contracts
 
