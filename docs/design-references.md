@@ -1,8 +1,8 @@
 # Design references
 
-## Redesign preview: the bookkeeper's desk
+## The bookkeeper's desk (current design)
 
-Viewed in a browser on 2026-12-23. We take principles only. The preview has not replaced the live design. Pinterest showed a blank page without an account, and Behance thumbnails did not load, so neither is used here.
+Viewed in a browser on 2026-12-23. We take principles only. Pinterest showed a blank page without an account, and Behance thumbnails did not load, so neither is used here.
 
 ### M Square Design, Geometric Rubber Stamp, by Mohamed Faitiha (Dribbble)
 
@@ -40,7 +40,30 @@ Saw: a printed material filling the whole screen, with large lettering set strai
 - Take: the material is the page background, not a picture in a box.
 - Change: one blue desk runs behind the page, and scrolling moves the camera along it.
 
-## Live design
+### What each object stands for
+
+| Object | Real thing | What its movement means |
+| --- | --- | --- |
+| Invoice on the pad | The invoice from the payment link. On app pages it shows the visitor's own text | A sheet pulled out is the version another reader gets |
+| Solid ink bar | A line that reader does not receive | None |
+| Dark slip, "What everyone else sees" | The public record on BNB Chain | A new line is a new transaction |
+| Stamp | The payment landing in the pool, or the result of a receipt check | It presses when the state changes |
+| Red box | The shared pool contract | A coin going in is a deposit. A coin crossing over is a payment |
+| Grey coins | Other people's deposits. The number of coins is not a real count | None |
+| Clipboard and magnifier | The receipt check. It compares the number the pool stored with the number the sum gives | The digits change with the amount |
+
+A mug, a pen and paper clips were on the desk in the first preview. They stood for nothing and were removed.
+
+### Cold reads
+
+Fresh readers saw only the first screen, once in full and once with the headline and intro hidden.
+
+- Round 1 (23 Dec, preview). With text: invoicing for crypto, but the reader could not tell what the public sees. Without text: invoices and receipts, and privacy "only by inference". Both called the mug and clips decoration, and "deposit tag" jargon.
+- Round 2 (24 Dec, product). With text: "send an invoice, get paid in BNB, hide your receiving wallet from the client". Without text: "you bill a client, they pay on-chain, and your wallet address is hidden", for freelancers and small studios. Both named the dark slip as the public record. Passed.
+- Changed after round 2: one of two lines that said the same thing, the menu label "Get paid", and a cropped stamp on phones.
+- Still open: English readers do not know the word "Kuitansi".
+
+## Earlier design, replaced on 2026-12-24
 
 
 Viewed in a browser on 2026-12-20. We take principles only. No layout, asset, copy or brand is copied.

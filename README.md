@@ -16,7 +16,7 @@ Private invoices on BNB Chain: get paid without showing your wallet, and prove o
 
 "Kuitansi" is Indonesian for a receipt. Built on [Privacy Pools v2](https://docs.privacypools.com) for the BNB Privacy Hackathon.
 
-![Home page: a large example invoice whose private lines are blacked out, beside the headline](docs/home-desktop.jpg)
+![Front page: an example invoice on a desk with the wallet blocked out, above the public record, which hides the wallet and the amount](docs/home-desktop.jpg)
 
 ## The problem
 
@@ -24,7 +24,7 @@ Send someone your BNB address and they can read every coin you hold and everyone
 
 ## Try it without a wallet
 
-1. On the [home page](https://kuitansi-theta.vercel.app), switch between Client, You, Accountant and Public on the example invoice.
+1. On the [home page](https://kuitansi-theta.vercel.app), press Pay the example. The slip under the invoice shows what everyone else can read. Then switch between Your client, You and Your accountant.
 2. [Check a sample receipt](https://kuitansi-theta.vercel.app/#/verify?sample=real). The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it.
 3. [Try a forged one](https://kuitansi-theta.vercel.app/#/verify?sample=forged), with the amount raised a hundred times. The amount check fails.
 
@@ -64,6 +64,8 @@ flowchart LR
     RPC --> Contracts[Privacy Pools v2 contracts]
 ```
 
+![The pool: the client's deposit is public, the payment inside hides the wallet and the amount](docs/pool.jpg)
+
 ## What someone watching learns
 
 | Watching | Paid to your address | Paid through Kuitansi |
@@ -85,9 +87,9 @@ The last row is a real limit of the protocol. The app warns before it happens. S
 | Public repo with setup and working demo | This repo, [Run it](#run-it), live link above | Met |
 | Contract addresses | [Contracts](#contracts). We deploy none | Met |
 | Video up to 3 minutes | | **Not recorded yet** |
-| Write-up: user problem, SDK features, what stays private | This page | Met |
+| Write-up: user problem, SDK features, what stays private | [docs/submission.md](docs/submission.md) | Met |
 | Real-world usefulness (30%) | [The problem](#the-problem): invoices for freelancers and small studios | |
-| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Withdrawing a whole note fails, see [known issues](#known-issues) |
+| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Fee limits are in [known issues](#known-issues) |
 | User experience (20%) | Payment link, one button per step, receipt check without a wallet | |
 | Privacy design (15%) | [What someone watching learns](#what-someone-watching-learns), [THREAT-MODEL.md](THREAT-MODEL.md), the reuse warning in [`lineage.ts`](src/core/lineage.ts) | |
 | Technical execution (10%) | Unit tests in [`test/`](test), the end-to-end fork run, CI | |
