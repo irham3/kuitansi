@@ -5,6 +5,8 @@ import type { CheckText, InvoiceText, Mark, ReaderId } from "./state";
 export const SHEET = { w: 1840, h: 1160 } as const;
 /** The public record: one line under an invoice, two beside the pool. */
 export const RECORD = { w: 1840, short: 530, tall: 700 } as const;
+/** Where the BNB Chain logo sits on the public record. */
+export const RECORD_LOGO = { x: 80, y: 174, w: 640, h: (640 * 56) / 319 } as const;
 
 interface Reader {
   id: ReaderId;
@@ -229,22 +231,21 @@ export function drawRecord(c: HTMLCanvasElement, lines: RecordLine[]): void {
   const paper = "#1b2140";
   stock(g, RECORD.w, c.height, paper, "#a0b4ff");
   g.fillStyle = "#fff";
-  g.font = display(112);
-  g.fillText("What everyone else sees", 80, 150);
+  g.font = display(108);
+  g.fillText("What everyone else sees", 80, 126);
   g.fillStyle = MUTED;
   g.font = body(56, 700);
   if (lines.length === 0) {
-    g.fillText("The public record on BNB Chain", 80, 240);
+    g.fillText("Public record", 860, 246);
     g.fillStyle = "#fff";
     g.font = body(100, 700);
-    g.fillText("Nothing yet", 80, 420);
+    g.fillText("Nothing yet", 80, 436);
     return;
   }
-  g.fillText("On BNB Chain", 80, 262);
-  g.fillText("Wallet", 860, 262);
-  g.fillText("Amount", 1400, 262);
+  g.fillText("Wallet", 860, 246);
+  g.fillText("Amount", 1400, 246);
   lines.forEach((entry, index) => {
-    const y = 420 + index * 190;
+    const y = 438 + index * 186;
     g.fillStyle = MUTED;
     g.globalAlpha = 0.4;
     g.fillRect(80, y - 120, RECORD.w - 160, 4);
@@ -312,11 +313,11 @@ export function drawLens(c: HTMLCanvasElement, check: CheckText | null): void {
   g.textAlign = "left";
 }
 
-export function drawLabel(c: HTMLCanvasElement, text: string, paper: string, ink: string): void {
+export function drawLabel(c: HTMLCanvasElement, text: string, paper: string, ink: string, left = 0): void {
   const g = context(c);
   g.fillStyle = paper;
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = ink;
   g.textAlign = "center";
-  fit(g, text, c.width / 2, c.height * 0.68, c.width - 50, c.height * 0.52, display);
+  fit(g, text, (c.width + left) / 2, c.height * 0.68, c.width - left - 50, c.height * 0.52, display);
 }

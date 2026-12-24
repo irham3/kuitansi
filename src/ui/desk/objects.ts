@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { logoFace, logos } from "./logos";
 import { canvas, context, drawLabel, noise, readers } from "./paper";
 import { PAPER, texture } from "./Sheet";
 
@@ -48,9 +49,9 @@ export function place<T extends THREE.Object3D>(object: T, x: number, y: number,
   return object;
 }
 
-function label(text: string, w: number, h: number, paper = "#fbf9f2", ink = "#15181e"): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> {
+function label(text: string, w: number, h: number, paper = "#fbf9f2", ink = "#15181e", left = 0): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> {
   const c = canvas(640, Math.round((640 * h) / w));
-  drawLabel(c, text, paper, ink);
+  drawLabel(c, text, paper, ink, left);
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture(c), roughness: 0.8 }));
 }
 
@@ -113,7 +114,14 @@ export function makePool(m: Materials) {
     tag.rotation.x = -Math.PI / 2;
     place(tag, x, 0.49, z, group);
   }
-  place(label("Privacy Pools v2, one shared pool", 4.3, 0.56), 0, 0.62, d / 2 + 0.006, group);
+  place(label("Privacy Pools v2, one shared pool", 4.3, 0.56, "#fbf9f2", "#15181e", 70), 0, 0.62, d / 2 + 0.006, group);
+  const maker = logoFace(logos.privacyPools, 0.42, 0.42);
+  maker.position.set(-1.84, 0.62, d / 2 + 0.012);
+  const crest = logoFace(logos.privacyPoolsLight, 1.5, 1.5);
+  crest.geometry.rotateX(Math.PI / 2);
+  crest.position.set(0, -0.09, d / 2 + 0.1);
+  group.add(maker);
+  lid.add(crest);
   place(box(w + 0.08, 0.16, d + 0.08, new THREE.MeshStandardMaterial({ color: "#a92716", roughness: 0.75 }), 0.07), 0, 0, d / 2, lid);
   place(new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.06, 12, 40, Math.PI), m.brass), 0, 0.08, d / 2 + 0.3, lid);
   lid.position.set(0, h + 0.06, -d / 2);
@@ -127,7 +135,7 @@ export function makePool(m: Materials) {
   const others = new THREE.MeshStandardMaterial({ color: "#8d96b5", metalness: 0.6, roughness: 0.45, envMapIntensity: 1.4 });
   const random = noise(31);
   for (let i = 0; i < 11; i++) place(new THREE.Mesh(disc, others), -1.8 + (i % 6) * 0.72 + random() * 0.12, i < 6 ? 0.55 : 0.7, -0.75 + random() * 0.4, group).scale.setScalar(0.82);
-  return { group, lid, coins };
+  return { group, lid, coins, crest };
 }
 
 export function makeLens(m: Materials, view: THREE.Texture): THREE.Group {

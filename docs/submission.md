@@ -10,6 +10,8 @@ Kuitansi is for freelancers and small studios who are paid in BNB. The payee sen
 
 ## SDK features used
 
+<a href="https://docs.privacypools.com"><picture><source media="(prefers-color-scheme: dark)" srcset="../public/brand/partners/privacypools-logo-dark.svg" /><img src="../public/brand/partners/privacypools-logo.svg" alt="" width="32" align="middle" /></picture> Privacy Pools v2</a> on <a href="https://www.bnbchain.org"><picture><source media="(prefers-color-scheme: dark)" srcset="../public/brand/partners/bnb-chain-logo.svg" /><img src="../public/brand/partners/bnb-chain-logo-black.svg" alt="BNB Chain" width="140" align="middle" /></picture></a>
+
 | Feature | Where | What it does here |
 | --- | --- | --- |
 | Keystore registration | [`Connect.tsx`](../src/ui/Connect.tsx) | Lets a wallet receive notes |

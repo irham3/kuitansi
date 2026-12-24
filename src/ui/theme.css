@@ -107,6 +107,11 @@ tbody td:nth-child(2) { width: 35%; }
 footer { background: var(--deep); padding: 1.6rem var(--pad) 2rem; }
 footer:has(.plate) { background: var(--wood); box-shadow: 0 -10px 0 #4b250d; display: grid; justify-items: center; gap: 2.4rem; padding-top: 3.2rem; text-align: center; }
 .plate { background: linear-gradient(160deg, #f0c768, #c98f2e 45%, #f3d27e); color: var(--ink); box-shadow: 0 8px 18px #0006; display: flex; align-items: center; gap: 2rem; padding: 1.4rem 1.8rem; }
+.credits { display: grid; gap: 0.5rem; }
+.built, .built span, .built a { display: flex; align-items: center; gap: 0.9rem; font-weight: 700; }
+.built { flex-wrap: wrap; gap: 0.7rem 2rem; }
+footer:has(.plate) .built { justify-content: center; }
+footer:has(.plate) .credits { background: var(--deep); margin: 0 calc(-1 * var(--pad)) -2rem; padding: 1.8rem var(--pad) 2rem; justify-self: stretch; justify-items: center; }
 .plate .ticket { background: var(--ink); color: #fff; }
 .plate .ticket:focus-visible { outline-color: var(--yellow); }
 
