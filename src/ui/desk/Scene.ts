@@ -2,7 +2,8 @@ import gsap from "gsap";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { box, makeBook, makeDesktop, makeInkPad, makeLens, makePool, makeStamp, materials, place, POOL_SEATS } from "./objects";
-import { canvas, drawCheck, drawInvoice, drawLens, drawRecord, readers, RECORD, recordFor } from "./paper";
+import { logoFace, logos } from "./logos";
+import { canvas, drawCheck, drawInvoice, drawLens, drawRecord, readers, RECORD, RECORD_LOGO, recordFor } from "./paper";
 import { Sheet, texture } from "./Sheet";
 import { isExample, travel, type CheckText, type DeskState, type ReaderId } from "./state";
 
@@ -117,13 +118,19 @@ export class Scene {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.85 }));
       face.position.y = 0.028;
       face.receiveShadow = true;
-      mesh.add(face);
+      const unit = w / RECORD.w;
+      const logo = logoFace(logos.bnbChain, RECORD_LOGO.w * unit, RECORD_LOGO.h * unit);
+      logo.geometry.rotateX(-Math.PI / 2);
+      logo.position.set((RECORD_LOGO.x + RECORD_LOGO.w / 2) * unit - w / 2, 0.034, (RECORD_LOGO.y + RECORD_LOGO.h / 2) * unit - d / 2);
+      mesh.add(face, logo);
     };
     card(this.recordMap, 5.8, 0.45, 2.75, -0.03);
     card(this.poolRecordMap, 5.4, this.narrow ? 0.1 : 4.95, POOL_Z + (this.narrow ? 3.75 : 0.4), this.narrow ? 0.02 : -0.07);
 
     this.pool.group.position.set(this.narrow ? 0 : -0.9, 0, POOL_Z - 0.2);
     this.pool.group.rotation.y = this.narrow ? 0.05 : 0.12;
+    // On a phone the page's button lies over the lid and would cut the logo.
+    if (this.narrow) this.pool.lid.remove(this.pool.crest);
     this.scene.add(this.pool.group);
 
     const board = place(box(5.3, 0.06, 3.5, this.m.wood, 0.03), 0.05, 0, CHECK_Z, this.scene);

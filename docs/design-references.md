@@ -47,6 +47,8 @@ Saw: a printed material filling the whole screen, with large lettering set strai
 | Invoice on the pad | The invoice from the payment link. On app pages it shows the visitor's own text | A sheet pulled out is the version another reader gets |
 | Solid ink bar | A line that reader does not receive | None |
 | Dark slip, "What everyone else sees" | The public record on BNB Chain | A new line is a new transaction |
+| BNB Chain logo on the slip | The chain that publishes the record | None |
+| Privacy Pools logo on the box | The protocol that runs the pool | None |
 | Stamp | The payment landing in the pool, or the result of a receipt check | It presses when the state changes |
 | Red box | The shared pool contract | A coin going in is a deposit. A coin crossing over is a payment |
 | Grey coins | Other people's deposits. The number of coins is not a real count | None |

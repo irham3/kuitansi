@@ -14,7 +14,16 @@ Private invoices on BNB Chain: get paid without showing your wallet, and prove o
 **Live:** https://kuitansi-theta.vercel.app (BNB Chain mainnet, real funds, not audited)
 **Demo video:** recorded, not uploaded yet.
 
-"Kuitansi" is Indonesian for a receipt. Built on [Privacy Pools v2](https://docs.privacypools.com) for the BNB Privacy Hackathon.
+<table>
+  <tr>
+    <td>Built on</td>
+    <td><a href="https://www.bnbchain.org"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/partners/bnb-chain-logo.svg" /><img src="public/brand/partners/bnb-chain-logo-black.svg" alt="BNB Chain" width="160" /></picture></a></td>
+    <td>Uses</td>
+    <td><a href="https://docs.privacypools.com"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/partners/privacypools-logo-dark.svg" /><img src="public/brand/partners/privacypools-logo.svg" alt="" width="32" align="middle" /></picture> Privacy Pools v2</a></td>
+  </tr>
+</table>
+
+"Kuitansi" is Indonesian for a receipt. Made for the BNB Privacy Hackathon. The logos belong to their owners, who do not endorse this project.
 
 ![Front page: an example invoice on a desk with the wallet blocked out, above the public record, which hides the wallet and the amount](docs/home-desktop.jpg)
 

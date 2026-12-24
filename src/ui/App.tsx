@@ -94,9 +94,27 @@ export default function App() {
               </a>
             </div>
           )}
-          <p>
-            Built on Privacy Pools v2 by 0xbow. Runs on BNB Chain mainnet with real funds. Not audited. <a href={source}>Read the source</a>
-          </p>
+          <div className="credits">
+            <p className="built">
+              <span>
+                Built on
+                <a href="https://www.bnbchain.org">
+                  <img src="/brand/partners/bnb-chain-logo.svg" alt="BNB Chain" width="160" height="28" />
+                </a>
+              </span>
+              <span>
+                Uses
+                <a href="https://docs.privacypools.com">
+                  <img src="/brand/partners/privacypools-logo-dark.svg" alt="" width="34" height="34" />
+                  Privacy Pools v2
+                </a>
+              </span>
+            </p>
+            <p>
+              Runs on BNB Chain mainnet with real funds. Not audited. <a href={source}>Read the source</a>
+            </p>
+            <p>The logos belong to their owners, who do not endorse this project.</p>
+          </div>
         </footer>
       </MotionConfig>
     </WalletContext.Provider>
