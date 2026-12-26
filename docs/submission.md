@@ -38,7 +38,7 @@ Deposits and withdrawals are public. Matching amounts and timing can hint at who
 | --- | --- | --- |
 | v2 TypeScript SDK for at least one core operation | The table above | Met: deposit, transfer and withdrawal |
 | Private flow shown on BNB mainnet or testnet | [`e2e/fork.ts`](../e2e/fork.ts) | **Not met yet.** The full flow passes on a local fork of BNB mainnet, which is not a public network. No mainnet transaction has been sent |
-| Public repository with setup steps and a working demo | [README](../README.md#run-it) and https://kuitansi-theta.vercel.app | Met |
+| Public repository with setup steps and a working demo | [README](../README.md#run-it) and https://kuitansi-app.pages.dev | Met |
 | Addresses of deployed contracts | [README](../README.md#contracts) | Met. We use the Privacy Pools v2 contracts and deploy none |
 | Video of 3 minutes or less showing the private flow | Recorded (1:28) | **Not uploaded yet** |
 | Short write-up | This page | Met |
