@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { isStill, useStill } from "../smooth";
 import { paintImprint } from "./imprint";
-import { loadFilm, press, stampFrame } from "./stampFilm";
+import { filmInTime, press, stampFrame } from "./stampFilm";
 
 /** What the stamp says. A new object means a new press. */
 export interface Ink {
@@ -20,7 +20,7 @@ interface Props {
   /** The dark card beside the pad. `landed` turns true when the stamp touches the paper. */
   card: (landed: boolean) => ReactNode;
   children?: ReactNode;
-  /** Called once the stamp can move, or its pictures have failed. */
+  /** Called once the place for the mark comes into view. */
   onReady?: () => void;
 }
 
@@ -32,7 +32,6 @@ export function Desk({ className, ink, under, sheet, foot, card, children, onRea
   const box = useRef<HTMLDivElement>(null);
   const moving = useRef<HTMLCanvasElement>(null);
   const mark = useRef<HTMLCanvasElement>(null);
-  const film = useRef<HTMLImageElement[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [pressed, setPressed] = useState<Ink | null>(null);
   const still = useStill();
@@ -40,31 +39,36 @@ export function Desk({ className, ink, under, sheet, foot, card, children, onRea
   const ready = useEffectEvent(() => onReady?.());
 
   useEffect(() => {
-    let gone = false;
-    void loadFilm()
-      .then((pictures) => {
-        film.current = pictures;
-      })
-      .catch((cause: unknown) => console.warn("The stamp pictures did not load, so the mark appears without them.", cause))
-      .then(() => {
-        if (!gone) ready();
-      });
-    return () => {
-      gone = true;
-    };
+    if (!mark.current) return;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      seen.disconnect();
+      ready();
+    });
+    seen.observe(mark.current);
+    return () => seen.disconnect();
   }, []);
 
   useEffect(() => {
     if (!ink) return;
+    let gone = false;
     let run: gsap.core.Timeline | undefined;
-    const frame = requestAnimationFrame(() => {
-      const land = () => setPressed(ink);
-      if (!film.current || isStill() || !box.current || !moving.current || !mark.current) return land();
+    const start = async () => {
       setBusy(true);
-      run = press(box.current, moving.current, film.current, mark.current, land, () => setBusy(false));
-    });
+      const film = isStill() ? null : await filmInTime();
+      if (gone) return;
+      const land = () => setPressed(ink);
+      if (film && box.current && moving.current && mark.current) {
+        run = press(box.current, moving.current, film, mark.current, land, () => setBusy(false));
+      } else {
+        land();
+        setBusy(false);
+      }
+    };
+    void start();
     return () => {
-      cancelAnimationFrame(frame);
+      gone = true;
+      setBusy(false);
       // Stopping halfway puts the stamp back through onInterrupt.
       run?.kill();
     };
@@ -104,7 +108,7 @@ export function Desk({ className, ink, under, sheet, foot, card, children, onRea
           {card(landed)}
         </aside>
         <div ref={box} className="stamp" aria-hidden="true">
-          <img src={stampFrame(0)} alt="" width="1334" height="1334" fetchPriority="high" onError={(e) => (e.currentTarget.hidden = true)} />
+          <img src={stampFrame(0)} alt="" width="1080" height="1080" fetchPriority="high" onError={(e) => (e.currentTarget.hidden = true)} />
           <canvas ref={moving} width="900" height="900" />
         </div>
       </div>

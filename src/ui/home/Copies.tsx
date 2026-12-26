@@ -4,7 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copies } from "../desk/copies";
-import { COPY, copyFrame, LAST, layOver, loadCopies, VIEW } from "../desk/copyFilm";
+import { COPY, copyFrame, LAST, layOver, loadCopies, VIEW, type Kind } from "../desk/copyFilm";
 import { exampleCode, type InvoiceText } from "../desk/example";
 import { useStill } from "../smooth";
 
@@ -28,7 +28,7 @@ export function Copies({ invoice }: { invoice: InvoiceText }) {
   const view = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
-  const film = useRef<ReturnType<typeof loadCopies> | null>(null);
+  const film = useRef<Partial<Record<Kind, HTMLImageElement[]>>>({});
   const place = useRef(0.55);
   const [turn, setTurn] = useState(0);
   const still = useStill();
@@ -38,7 +38,7 @@ export function Copies({ invoice }: { invoice: InvoiceText }) {
     const kind = copies[now]?.dark ? "dark" : "white";
     const n = Math.round(raised * LAST);
     const pen = picture.current?.getContext("2d");
-    const image = film.current?.[kind][n];
+    const image = film.current[kind]?.[n];
     const box = view.current;
     if (!pen || !box || !text.current || !image?.complete || !image.naturalWidth) return;
     pen.clearRect(0, 0, VIEW.w, VIEW.h);
@@ -50,6 +50,20 @@ export function Copies({ invoice }: { invoice: InvoiceText }) {
     setTurn(now);
   }, []);
 
+  const load = useCallback(
+    (kind: Kind) => {
+      if (film.current[kind]) return;
+      film.current[kind] = loadCopies(kind);
+      for (const image of film.current[kind]) image.addEventListener("load", show, { once: true });
+    },
+    [show],
+  );
+
+  // The dark copy comes last, so its pictures wait until the story has started.
+  useEffect(() => {
+    if (turn > 0) load("dark");
+  }, [turn, load]);
+
   useEffect(() => {
     const box = view.current;
     if (!box) return;
@@ -57,8 +71,7 @@ export function Copies({ invoice }: { invoice: InvoiceText }) {
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         near.disconnect();
-        film.current = loadCopies();
-        for (const image of [...film.current.white, ...film.current.dark]) image.addEventListener("load", show, { once: true });
+        load("white");
       },
       { rootMargin: "900px" },
     );
@@ -69,7 +82,7 @@ export function Copies({ invoice }: { invoice: InvoiceText }) {
       near.disconnect();
       sizes.disconnect();
     };
-  }, [show]);
+  }, [show, load]);
 
   useGSAP(
     () => {

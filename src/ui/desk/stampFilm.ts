@@ -6,9 +6,11 @@ const FACE = 5.9 / 18;
 
 export const stampFrame = (n: number): string => `/desk/press/f${String(n).padStart(2, "0")}.webp`;
 
-/** Loads the pictures of the stamp standing up and pressing, in order. */
+let film: Promise<HTMLImageElement[]> | undefined;
+
+/** Loads the pictures of the stamp standing up and pressing, in order. Asked for once, at the first press. */
 export function loadFilm(): Promise<HTMLImageElement[]> {
-  return Promise.all(
+  film ??= Promise.all(
     Array.from({ length: LAST + 1 }, async (_, n) => {
       const image = new Image();
       image.src = stampFrame(n);
@@ -16,6 +18,16 @@ export function loadFilm(): Promise<HTMLImageElement[]> {
       return image;
     }),
   );
+  return film;
+}
+
+/** The pictures if they arrive in time. A slow connection gets the mark without the movement. */
+export async function filmInTime(): Promise<HTMLImageElement[] | null> {
+  const late = new Promise<null>((give) => setTimeout(give, 1500, null));
+  return Promise.race([loadFilm(), late]).catch((cause: unknown) => {
+    console.warn("The stamp pictures did not load, so the mark appears without them.", cause);
+    return null;
+  });
 }
 
 /** Carries the stamp to the mark, presses, and lays it back where it was. */

@@ -10,11 +10,7 @@ export const LAST = corners.white.length - 1;
 
 export const copyFrame = (kind: Kind, n: number): string => `/desk/copies/${kind[0]}${String(n).padStart(2, "0")}.webp`;
 
-/** Each picture is asked for once and kept. */
-export function loadCopies(): Record<Kind, HTMLImageElement[]> {
-  const film = (kind: Kind) => Array.from({ length: LAST + 1 }, (_, n) => Object.assign(new Image(), { src: copyFrame(kind, n) }));
-  return { white: film("white"), dark: film("dark") };
-}
+export const loadCopies = (kind: Kind): HTMLImageElement[] => Array.from({ length: LAST + 1 }, (_, n) => Object.assign(new Image(), { src: copyFrame(kind, n) }));
 
 /**
  * The CSS matrix that lays a flat COPY box over the four corners the sheet has
