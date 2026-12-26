@@ -2,97 +2,109 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { chainLogo, copies, COPY, paintCopy } from "../desk/copies";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { copies } from "../desk/copies";
+import { COPY, copyFrame, LAST, layOver, loadCopies, VIEW } from "../desk/copyFilm";
 import { exampleCode, type InvoiceText } from "../desk/example";
-import type { PileScene } from "../desk/PileScene";
 import { useStill } from "../smooth";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const readers = [
-  ["Your client", "Reads your name, the job and the amount. A one-time code replaces your wallet"],
-  ["You", "See the payment arrive in the pool. The client's wallet is not on your copy"],
-  ["Your accountant", "Gets a receipt for this one payment. Your balance and other clients are not in the file"],
-  ["Everyone else", "Finds a transaction sent by a relayer. No client, no payee and no amount"],
+  ["Your client", "Reads your name, the job and the amount. A one-time code stands in for your wallet."],
+  ["You", "See the payment arrive in the pool. The client's wallet is not on your copy."],
+  ["Your accountant", "Gets a receipt for this one payment. Your balance and other clients are not in the file."],
+  ["Everyone else", "Finds a transaction sent by a relayer, with no client, no payee and no amount."],
 ] as const;
+
+/** At a whole number a copy is held up. Halfway between two, it lies on the pile. */
+const stateAt = (at: number) => {
+  const turn = gsap.utils.clamp(0, 3, Math.round(at) - 1);
+  return { turn, raised: gsap.utils.clamp(0, 1, 1 - 2 * Math.abs(at - turn - 1)) };
+};
 
 export function Copies({ invoice }: { invoice: InvoiceText }) {
   const part = useRef<HTMLElement>(null);
-  const host = useRef<HTMLDivElement>(null);
-  const flat = useRef<HTMLCanvasElement>(null);
-  const pile = useRef<PileScene | null>(null);
-  const place = useRef(0.35);
+  const view = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLCanvasElement>(null);
+  const text = useRef<HTMLDivElement>(null);
+  const film = useRef<ReturnType<typeof loadCopies> | null>(null);
+  const place = useRef(0.55);
   const [turn, setTurn] = useState(0);
-  const [live, setLive] = useState(false);
   const still = useStill();
 
+  const show = useCallback(() => {
+    const { turn: now, raised } = stateAt(place.current);
+    const kind = copies[now]?.dark ? "dark" : "white";
+    const n = Math.round(raised * LAST);
+    const pen = picture.current?.getContext("2d");
+    const image = film.current?.[kind][n];
+    const box = view.current;
+    if (!pen || !box || !text.current || !image?.complete || !image.naturalWidth) return;
+    pen.clearRect(0, 0, VIEW.w, VIEW.h);
+    pen.drawImage(image, 0, 0, VIEW.w, VIEW.h);
+    // The dark copy comes from under the pile, so its text waits until it is clear.
+    const from = kind === "dark" ? 0.6 : 0.12;
+    text.current.style.transform = layOver(kind, n, box.clientWidth, box.clientHeight);
+    text.current.style.opacity = String(gsap.utils.clamp(0, 1, (raised - from) / 0.2));
+    setTurn(now);
+  }, []);
+
   useEffect(() => {
-    const box = host.current;
+    const box = view.current;
     if (!box) return;
-    let gone = false;
     const near = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         near.disconnect();
-        if (new URLSearchParams(location.search).has("flat")) return;
-        import("../desk/PileScene")
-          .then(({ PileScene }) => {
-            if (gone) return;
-            pile.current = new PileScene(box);
-            pile.current.at = place.current;
-            setLive(true);
-          })
-          .catch((cause: unknown) => console.warn("The 3D copies did not start, so the flat ones stay.", cause));
+        film.current = loadCopies();
+        for (const image of [...film.current.white, ...film.current.dark]) image.addEventListener("load", show, { once: true });
       },
       { rootMargin: "900px" },
     );
     near.observe(box);
+    const sizes = new ResizeObserver(show);
+    sizes.observe(box);
     return () => {
-      gone = true;
       near.disconnect();
-      pile.current?.dispose();
-      pile.current = null;
+      sizes.disconnect();
     };
-  }, []);
-
-  useEffect(() => {
-    if (live) return pile.current?.write(invoice, exampleCode);
-    const canvas = flat.current;
-    const copy = copies[turn];
-    if (!canvas || !copy) return;
-    let gone = false;
-    void Promise.all([chainLogo(), document.fonts.load('700 20px "Schibsted Grotesk Variable"'), document.fonts.load('600 20px "Reddit Mono Variable"')]).then(([logo]) => {
-      if (!gone) paintCopy(canvas, copy, invoice, exampleCode, logo);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [invoice, live, turn]);
+  }, [show]);
 
   useGSAP(
     () => {
-      const scroll = { at: 0.35 };
+      const scroll = { at: 0.55 };
       const story = gsap.timeline({
         defaults: { ease: "power1.inOut" },
         onUpdate: () => {
           place.current = scroll.at;
-          if (pile.current) pile.current.at = scroll.at;
-          setTurn(gsap.utils.clamp(0, 3, Math.ceil(scroll.at - 0.4) - 1));
+          show();
         },
-        scrollTrigger: { trigger: part.current, pin: ".pin", start: "top top", end: "+=340%", scrub: still ? true : 0.5 },
+        scrollTrigger: { trigger: part.current, pin: ".pin", start: "top top", end: "+=320%", scrub: still ? true : 0.4 },
       });
-      for (const at of [1, 2, 3, 4]) story.to(scroll, { at, duration: 1 }).to({}, { duration: 0.8 });
+      story.to(scroll, { at: 1, duration: 0.4 }).to({}, { duration: 0.8 });
+      for (const at of [2, 3, 4]) story.to(scroll, { at, duration: 1.1 }).to({}, { duration: 0.8 });
     },
-    { scope: part, dependencies: [still], revertOnUpdate: true },
+    { scope: part, dependencies: [still, show], revertOnUpdate: true },
   );
 
+  const copy = copies[turn];
   return (
-    <section id="copies" className={live ? "copies live" : "copies"} ref={part}>
+    <section id="copies" className="copies" ref={part}>
       <div className="pin">
-        <div className="pile" aria-hidden="true">
-          <canvas ref={flat} className="flat" width={COPY.w} height={COPY.h} />
-          <div ref={host} className="scene" />
+        <div className="pile" ref={view} aria-hidden="true">
+          <img src={copyFrame("white", 0)} alt="" width={VIEW.w} height={VIEW.h} loading="lazy" />
+          <canvas ref={picture} width={VIEW.w} height={VIEW.h} />
+          <div ref={text} className={copy?.dark ? "copy dark" : "copy"} style={{ width: COPY.w, height: COPY.h }}>
+            {copy?.dark ? <img src="/brand/partners/bnb-chain-logo.svg" alt="" width="165" height="29" /> : <span>{copy?.whose}</span>}
+            <strong>{copy?.title}</strong>
+            {copy?.rows(invoice, exampleCode).map(([label, value, ink]) => (
+              <p key={label} className={ink}>
+                <span>{label}</span>
+                {value}
+              </p>
+            ))}
+          </div>
         </div>
         <div className="steps-say">
           <h2>One payment, and each reader gets their own copy</h2>

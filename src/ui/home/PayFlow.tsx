@@ -32,7 +32,9 @@ export function PayFlow({ invoice }: { invoice: InvoiceText }) {
     <section id="how" className="how">
       <div className="intro">
         <h2>Your client opens a link and pays from a shared pool</h2>
-        <p>The pool is Privacy Pools v2. Kuitansi writes the invoice, prepares the payment, and finds it on your side</p>
+        <p>
+          The pool is <img src="/brand/partners/privacypools-logo.svg" alt="" width="22" height="22" /> Privacy Pools v2 by 0xbow. Kuitansi writes the invoice, prepares the payment and finds it on your side.
+        </p>
       </div>
       <div className="stage">
         <div className="win client">
@@ -93,7 +95,7 @@ export function PayFlow({ invoice }: { invoice: InvoiceText }) {
             </div>
             <div className={paid ? "fold open" : "fold"} onTransitionEnd={(e) => e.propertyName === "grid-template-rows" && ScrollTrigger.refresh()}>
               <div>
-                <p>Send it to any address you like. The relayer pays the network fee and takes it from the payment</p>
+                <p>Send it to any address you like. The relayer pays the network fee and takes it from the payment.</p>
                 <dl className="fee">
                   <div>
                     <dt>In the pool</dt>
@@ -108,7 +110,7 @@ export function PayFlow({ invoice }: { invoice: InvoiceText }) {
                     <dd>{received(amount)} BNB</dd>
                   </div>
                 </dl>
-                <small>Fee quoted by 0xbow's relayer on 23 December 2026. Withdrawals are public</small>
+                <small>Fee quoted by 0xbow's relayer on 23 December 2026. Withdrawals are public.</small>
               </div>
             </div>
           </div>

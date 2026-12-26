@@ -16,7 +16,7 @@ const subscribe = (listener: () => void) => {
 };
 
 export const isStill = (): boolean => still;
-/** True when the visitor asked for no motion, in their system or with the pause button. */
+/** True when the visitor asked their system for less motion. */
 export const useStill = (): boolean => useSyncExternalStore(subscribe, isStill, () => false);
 
 /** One scroll loop: Lenis runs on GSAP's ticker so ScrollTrigger sees the same frame. */

@@ -1,5 +1,3 @@
-import { Pause } from "@phosphor-icons/react/dist/csr/Pause";
-import { Play } from "@phosphor-icons/react/dist/csr/Play";
 import { useEffect, useRef, useState } from "react";
 import { PlainRecord, PublicRecord } from "../desk/Card";
 import { Desk, type Ink } from "../desk/Desk";
@@ -7,7 +5,8 @@ import { exampleCode, type InvoiceText } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { Say } from "../Say";
 import { Choice } from "../Choice";
-import { setStill, useStill } from "../smooth";
+import { useStill } from "../smooth";
+import { DraftLink } from "./DraftLink";
 
 type Way = "kuitansi" | "plain";
 
@@ -48,10 +47,10 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
       }
       foot={(busy) => (
         <div className="sheet-foot">
-          <button type="button" className="btn" onClick={pay} disabled={busy}>
+          <button type="button" className="btn soft" onClick={pay} disabled={busy}>
             {ink && !busy ? "Start over" : "Pay this invoice"}
           </button>
-          <small>An example. Edit any line, nothing is sent</small>
+          <small>An example. Edit any line, nothing is sent.</small>
         </div>
       )}
       card={(landed) => (landed && plain ? <PlainRecord amount={amount} /> : <PublicRecord paid={landed} />)}
@@ -59,7 +58,7 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
       <div className="say">
         <h1>Get paid in BNB without showing your wallet</h1>
         <p className="lead">
-          Kuitansi turns an invoice into a link your client pays through Privacy Pools v2. They never get your address, and you still get a receipt you can prove
+          Send your client an invoice link. They pay through Privacy Pools v2 and never get your address, and you still get a receipt you can prove.
         </p>
         <Choice<Way>
           legend="How does your client pay?"
@@ -76,19 +75,11 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
           </strong>
           <p>
             {plain
-              ? "The address on the invoice shows them your balance and who else pays you"
-              : `Your client reads your name, the job and ${amount} BNB. The public record of the payment has none of it`}
+              ? "The address on the invoice shows them your balance and who else pays you."
+              : `Your client reads your name, the job and ${amount} BNB. The public record of the payment has none of it.`}
           </p>
         </div>
-      </div>
-      <div className="foot">
-        <p className="uses">
-          Uses <img src="/brand/partners/privacypools-logo.svg" alt="" width="26" height="26" /> Privacy Pools v2 by 0xbow
-        </p>
-        <button className="quiet pause" type="button" aria-label={still ? "Play motion" : "Pause motion"} onClick={() => setStill(!still)}>
-          {still ? <Play weight="fill" /> : <Pause weight="fill" />}
-          <span>{still ? "Play motion" : "Pause motion"}</span>
-        </button>
+        <DraftLink invoice={invoice} />
       </div>
     </Desk>
   );

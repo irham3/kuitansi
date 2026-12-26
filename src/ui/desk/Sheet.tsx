@@ -40,21 +40,23 @@ export function PayTo({ code, note }: { code: string; note: string }) {
   );
 }
 
+/** Keeps the digits and one decimal point, and takes a comma as that point. */
+export const cleanAmount = (text: string): string =>
+  text
+    .replace(",", ".")
+    .replace(/[^\d.]/g, "")
+    .replace(/(\..*)\./g, "$1");
+
 const sizeOf = (text: string) => (text.length > 11 ? "sum tiny" : text.length > 7 ? "sum small" : "sum");
 
 type AmountProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & { value: string; onChange: (value: string) => void };
 
 export function AmountInput({ value, onChange, ...rest }: AmountProps) {
-  const clean = (text: string) =>
-    text
-      .replace(",", ".")
-      .replace(/[^\d.]/g, "")
-      .replace(/(\..*)\./g, "$1");
   return (
     <label className="amount">
       <span>Amount</span>
       <span className={sizeOf(value)}>
-        <input {...rest} inputMode="decimal" aria-label="Amount in BNB" value={value} style={{ width: `calc(${Math.max(value.length, 3)}ch + 12px)` }} onChange={(e) => onChange(clean(e.target.value))} />
+        <input {...rest} inputMode="decimal" aria-label="Amount in BNB" value={value} style={{ width: `calc(${Math.max(value.length, 3)}ch + 12px)` }} onChange={(e) => onChange(cleanAmount(e.target.value))} />
         <b>BNB</b>
       </span>
     </label>

@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { isStill, useStill } from "../smooth";
 import { paintImprint } from "./imprint";
-import type { PadScene } from "./PadScene";
+import { loadFilm, press, stampFrame } from "./stampFilm";
 
 /** What the stamp says. A new object means a new press. */
 export interface Ink {
@@ -20,21 +20,19 @@ interface Props {
   /** The dark card beside the pad. `landed` turns true when the stamp touches the paper. */
   card: (landed: boolean) => ReactNode;
   children?: ReactNode;
-  /** Called once the 3D desk is up, or has failed and the still picture stays. */
+  /** Called once the stamp can move, or its pictures have failed. */
   onReady?: () => void;
 }
 
 /**
- * A pad and a card on a desk. The text is ordinary page text. Behind it lies a
- * still picture, which the 3D scene replaces once it has loaded.
+ * A pad, a card and a stamp on a desk. The objects are rendered pictures and the
+ * text on them is ordinary page text.
  */
 export function Desk({ className, ink, under, sheet, foot, card, children, onReady }: Props) {
-  const host = useRef<HTMLDivElement>(null);
-  const pad = useRef<HTMLDivElement>(null);
-  const slip = useRef<HTMLElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const moving = useRef<HTMLCanvasElement>(null);
   const mark = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<PadScene | null>(null);
-  const [live, setLive] = useState(false);
+  const film = useRef<HTMLImageElement[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [pressed, setPressed] = useState<Ink | null>(null);
   const still = useStill();
@@ -43,41 +41,32 @@ export function Desk({ className, ink, under, sheet, foot, card, children, onRea
 
   useEffect(() => {
     let gone = false;
-    const start = async () => {
-      if (new URLSearchParams(location.search).has("flat")) return;
-      const { PadScene } = await import("./PadScene");
-      if (gone || !host.current || !pad.current || !slip.current || !mark.current) return;
-      scene.current = new PadScene(host.current, { sheet: pad.current, card: slip.current, imprint: mark.current });
-      setLive(true);
-    };
-    void start()
-      .catch((cause: unknown) => console.warn("The 3D desk did not start, so the still picture stays.", cause))
+    void loadFilm()
+      .then((pictures) => {
+        film.current = pictures;
+      })
+      .catch((cause: unknown) => console.warn("The stamp pictures did not load, so the mark appears without them.", cause))
       .then(() => {
         if (!gone) ready();
       });
     return () => {
       gone = true;
-      scene.current?.dispose();
-      scene.current = null;
     };
   }, []);
 
   useEffect(() => {
     if (!ink) return;
-    let gone = false;
-    const land = () => {
-      if (!gone) setPressed(ink);
-    };
-    const press = () => {
-      if (gone) return;
-      if (!scene.current || isStill()) return land();
+    let run: gsap.core.Timeline | undefined;
+    const frame = requestAnimationFrame(() => {
+      const land = () => setPressed(ink);
+      if (!film.current || isStill() || !box.current || !moving.current || !mark.current) return land();
       setBusy(true);
-      scene.current.press(land, () => setBusy(false));
-    };
-    const frame = requestAnimationFrame(press);
+      run = press(box.current, moving.current, film.current, mark.current, land, () => setBusy(false));
+    });
     return () => {
-      gone = true;
       cancelAnimationFrame(frame);
+      // Stopping halfway puts the stamp back through onInterrupt.
+      run?.kill();
     };
   }, [ink]);
 
@@ -93,13 +82,10 @@ export function Desk({ className, ink, under, sheet, foot, card, children, onRea
   }, [word, under]);
 
   return (
-    <section className={live ? `${className} desk live` : `${className} desk`}>
-      <div className="wood" aria-hidden="true">
-        <img src="/desk/desk.webp" alt="" width="1600" height="1000" fetchPriority="high" />
-        <div ref={host} className="scene" />
-      </div>
+    <section className={`${className} desk`}>
+      <img className="wood" src="/desk/desk.webp" alt="" width="1600" height="999" fetchPriority="high" />
       {children}
-      <div ref={pad} className="sheet">
+      <div className="sheet">
         {sheet}
         <motion.canvas
           ref={mark}
@@ -114,10 +100,13 @@ export function Desk({ className, ink, under, sheet, foot, card, children, onRea
         {foot?.(busy)}
       </div>
       <div className="beside">
-        <aside ref={slip} className="card">
+        <aside className="card">
           {card(landed)}
         </aside>
-        <img className="stamp" src="/desk/stamp.webp" alt="" width="520" height="440" />
+        <div ref={box} className="stamp" aria-hidden="true">
+          <img src={stampFrame(0)} alt="" width="1334" height="1334" fetchPriority="high" onError={(e) => (e.currentTarget.hidden = true)} />
+          <canvas ref={moving} width="900" height="900" />
+        </div>
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 import { serializePaymentRequest, type Note } from "@0xbow/privacy-pools-v2-sdk";
 import { useState } from "react";
 import { parseEther, toHex, isAddress } from "viem";
-import { encodeInvoice } from "../../core/invoice";
+import { decodeDraft, encodeInvoice } from "../../core/invoice";
 import { BNB, isBnb } from "../../pool/bnb";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../../pool/relay";
 import { Connect } from "../Connect";
@@ -26,10 +26,21 @@ const blank = { from: "", job: "", amount: "" };
 const FORM = "invoice";
 const sent = { text: "READY" };
 
-export default function Request() {
+/** Continues a draft that was written without a wallet. */
+function startFrom(code: string): typeof blank {
+  if (!code) return blank;
+  try {
+    const { from, memo, amount } = decodeDraft(code);
+    return { from, job: memo, amount };
+  } catch {
+    return blank;
+  }
+}
+
+export default function Request({ code }: { code: string }) {
   const { wallet } = useWallet();
   const task = useTask();
-  const [draft, setDraft] = useState(blank);
+  const [draft, setDraft] = useState(() => startFrom(code));
   const [made, setMade] = useState<{ link: string; code: string } | null>(null);
 
   const write = (change: Partial<typeof blank>) => {

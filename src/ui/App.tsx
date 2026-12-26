@@ -9,6 +9,7 @@ import { scrollToPart, useStill } from "./smooth";
 import { WalletContext, type Connected } from "./wallet";
 
 const Request = lazy(() => import("./pages/Request"));
+const Draft = lazy(() => import("./pages/Draft"));
 const Pay = lazy(() => import("./pages/Pay"));
 const Verify = lazy(() => import("./pages/Verify"));
 
@@ -20,15 +21,15 @@ const subscribe = (change: () => void) => {
 };
 
 const nav = [
-  ["#how", "How it works"],
+  ["#how", "Paying an invoice"],
   ["#copies", "Who reads what"],
   ["#/verify", "Check a receipt"],
-  ["#limits", "Limits"],
 ] as const;
 
 const titles: Record<string, string> = {
   [home]: "Kuitansi: private invoices and receipts on BNB Chain",
   "#/request": "Get paid | Kuitansi",
+  "#/draft": "A draft invoice | Kuitansi",
   "#/pay": "Pay an invoice | Kuitansi",
   "#/verify": "Check a receipt | Kuitansi",
 };
@@ -37,7 +38,8 @@ function pageFor(path: string, params: URLSearchParams): ReactNode {
   const code = params.get("i") ?? "";
   const sample = params.get("sample");
   if (path === home) return <Home />;
-  if (path === "#/request") return <Request />;
+  if (path === "#/request") return <Request key={code} code={code} />;
+  if (path === "#/draft") return <Draft key={code} code={code} />;
   if (path === "#/pay") return <Pay key={code} code={code} />;
   if (path === "#/verify") return <Verify key={sample} sample={sample} />;
   return <NotFound />;
@@ -109,6 +111,7 @@ export default function App() {
             </a>
           </p>
           <p>
+            <a href="#limits">Limits</a>
             <a href="#/verify">Check a receipt</a>
             <a href={source}>Read the source</a>
           </p>
