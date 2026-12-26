@@ -30,11 +30,11 @@ Send someone your BNB address and they can read every coin you hold and everyone
 
 ## Try it without a wallet
 
-1. On the [home page](https://kuitansi-app.pages.dev), press Pay the example. The slip under the invoice shows what everyone else can read. Then switch between Your client, You and Your accountant.
+1. On the [home page](https://kuitansi-app.pages.dev), a stamp marks the example invoice as paid. The dark card shows what the public can look up afterwards. Switch to Plain transfer to compare, or edit any line.
 2. [Check a sample receipt](https://kuitansi-app.pages.dev/#/verify?sample=real). The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it.
 3. [Try a forged one](https://kuitansi-app.pages.dev/#/verify?sample=forged), with the amount raised a hundred times. The amount check fails.
 
-![The receipt page after a forged sample: the two numbers differ, so the stamp says Not proven](docs/check.jpg)
+![The receipt page after a forged sample: the amount gives another number than the one in the file, so the stamp says Not proven](docs/check.jpg)
 
 Invoicing and paying need a BNB Chain wallet. Deposits start at 0.02 BNB and can wait up to 7 days for approval.
 
@@ -72,7 +72,7 @@ flowchart LR
     RPC --> Contracts[Privacy Pools v2 contracts]
 ```
 
-![The pool: the client's deposit is public, the payment inside hides the wallet and the amount](docs/pool.jpg)
+![The payer's screen and the payee's screen: the client pays privately from the pool, and the payee sees the invoice paid in full without the client's wallet](docs/pool.jpg)
 
 ## What someone watching learns
 
@@ -183,6 +183,6 @@ Things we had to work around, in case they save you a day:
 
 ## Credits and license
 
-Privacy Pools v2 SDK and circuits by [0xbow](https://github.com/0xbow-io). The key-derivation payload is copied from their MIT sample app. Fonts: Atkinson Hyperlegible (OFL).
+Privacy Pools v2 SDK and circuits by [0xbow](https://github.com/0xbow-io). The key-derivation payload is copied from their MIT sample app. Fonts: Schibsted Grotesk and Reddit Mono (OFL).
 
 [MIT](LICENSE). Security reports: [SECURITY.md](SECURITY.md).
