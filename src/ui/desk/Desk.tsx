@@ -1,59 +1,117 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { reducedMotion } from "../smooth";
-import { FlatDesk } from "./FlatDesk";
-import { paperFonts } from "./paper";
-import type { Scene } from "./Scene";
-import { getDesk, onDesk, showOnDesk, useDesk } from "./state";
+import { motion } from "motion/react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { isStill, useStill } from "../smooth";
+import { paintImprint } from "./imprint";
+import { filmInTime, press, stampFrame } from "./stampFilm";
 
-/** The desk behind every page. The 3D scene loads after the page is readable. */
-export function Desk() {
-  const host = useRef<HTMLDivElement>(null);
-  const scene = useRef<Scene | null>(null);
-  const [mode, setMode] = useState<"waiting" | "scene" | "flat">("waiting");
-  const state = useDesk();
+/** What the stamp says. A new object means a new press. */
+export interface Ink {
+  text: string;
+}
+
+interface Props {
+  className: string;
+  ink: Ink | null;
+  /** Small line under the stamped word. */
+  under: string;
+  /** What is written on the pad, and what lies under the stamp's mark. */
+  sheet: ReactNode;
+  foot?: (busy: boolean) => ReactNode;
+  /** The dark card beside the pad. `landed` turns true when the stamp touches the paper. */
+  card: (landed: boolean) => ReactNode;
+  children?: ReactNode;
+  /** Called once the place for the mark comes into view. */
+  onReady?: () => void;
+}
+
+/**
+ * A pad, a card and a stamp on a desk. The objects are rendered pictures and the
+ * text on them is ordinary page text.
+ */
+export function Desk({ className, ink, under, sheet, foot, card, children, onReady }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const moving = useRef<HTMLCanvasElement>(null);
+  const mark = useRef<HTMLCanvasElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [pressed, setPressed] = useState<Ink | null>(null);
+  const still = useStill();
+  const landed = ink !== null && pressed === ink;
+  const ready = useEffectEvent(() => onReady?.());
 
   useEffect(() => {
-    let gone = false;
-    const start = async () => {
-      await Promise.all(paperFonts.map((font) => document.fonts.load(font)));
-      if (new URLSearchParams(location.search).has("flat")) throw new Error("The flat desk was asked for.");
-      const { Scene } = await import("./Scene");
-      if (gone || !host.current) return;
-      scene.current = new Scene(host.current, getDesk(), reducedMotion());
-      setMode("scene");
-    };
-    start().catch(() => {
-      if (!gone) setMode("flat");
+    if (!mark.current) return;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      seen.disconnect();
+      ready();
     });
-    const stop = onDesk(() => scene.current?.apply(getDesk()));
-    const resize = () => scene.current?.resize();
-    addEventListener("resize", resize);
-    return () => {
-      gone = true;
-      stop();
-      removeEventListener("resize", resize);
-      scene.current?.dispose();
-      scene.current = null;
-    };
+    seen.observe(mark.current);
+    return () => seen.disconnect();
   }, []);
 
-  const under = (event: PointerEvent): string =>
-    scene.current?.pick((event.clientX / innerWidth) * 2 - 1, 1 - (event.clientY / innerHeight) * 2) ?? "";
-  const canStamp = state.view === "home" && state.station === 0 && state.mark === "none";
+  useEffect(() => {
+    if (!ink) return;
+    let gone = false;
+    let run: gsap.core.Timeline | undefined;
+    const start = async () => {
+      setBusy(true);
+      const film = isStill() ? null : await filmInTime();
+      if (gone) return;
+      const land = () => setPressed(ink);
+      if (film && box.current && moving.current && mark.current) {
+        run = press(box.current, moving.current, film, mark.current, land, () => setBusy(false));
+      } else {
+        land();
+        setBusy(false);
+      }
+    };
+    void start();
+    return () => {
+      gone = true;
+      setBusy(false);
+      // Stopping halfway puts the stamp back through onInterrupt.
+      run?.kill();
+    };
+  }, [ink]);
+
+  const word = ink?.text ?? "PAID";
+  useEffect(() => {
+    const canvas = mark.current;
+    if (!canvas) return;
+    const draw = () => paintImprint(canvas, word, under);
+    void document.fonts.load('800 20px "Schibsted Grotesk Variable"').then(draw, draw);
+    const sizes = new ResizeObserver(draw);
+    sizes.observe(canvas);
+    return () => sizes.disconnect();
+  }, [word, under]);
 
   return (
-    <div
-      className="desk"
-      aria-hidden="true"
-      onPointerMove={(event) => {
-        event.currentTarget.style.cursor = under(event) === "stamp" && canStamp ? "pointer" : "";
-      }}
-      onPointerUp={(event) => {
-        if (canStamp && under(event) === "stamp") showOnDesk({ mark: "paid" });
-      }}
-    >
-      <div ref={host} className="scene" />
-      {mode === "flat" && <FlatDesk state={state} />}
-    </div>
+    <section className={`${className} desk`}>
+      <img className="wood" src="/desk/desk.webp" alt="" width="1600" height="999" fetchPriority="high" />
+      {children}
+      <div className="sheet">
+        {sheet}
+        <motion.canvas
+          ref={mark}
+          className="imprint"
+          width="720"
+          height="300"
+          aria-hidden="true"
+          initial={false}
+          animate={{ opacity: landed ? 0.92 : 0 }}
+          transition={{ duration: still || landed ? 0 : 0.25 }}
+        />
+        {foot?.(busy)}
+      </div>
+      <div className="beside">
+        <aside className="card">
+          {card(landed)}
+        </aside>
+        <div ref={box} className="stamp" aria-hidden="true">
+          <img src={stampFrame(0)} alt="" width="1080" height="1080" fetchPriority="high" onError={(e) => (e.currentTarget.hidden = true)} />
+          <canvas ref={moving} width="900" height="900" />
+        </div>
+      </div>
+    </section>
   );
 }

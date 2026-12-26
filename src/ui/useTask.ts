@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { explain } from "./explain";
 
 /** One slow action at a time: what it is doing, why it failed, or what it just did. */
 export function useTask() {
@@ -13,8 +14,7 @@ export function useTask() {
       setDone((await task()) ?? "");
     } catch (cause) {
       console.error(cause);
-      const message = cause instanceof Error ? cause.message : String(cause);
-      setError(message.split("\n")[0]!.slice(0, 220));
+      setError(explain(cause));
     } finally {
       setBusy("");
     }

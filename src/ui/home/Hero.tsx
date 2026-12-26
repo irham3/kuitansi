@@ -1,60 +1,86 @@
-import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { Stamp } from "@phosphor-icons/react/dist/csr/Stamp";
-import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { motion } from "motion/react";
-import { readers } from "../desk/paper";
-import { showOnDesk, useDesk, type ReaderId } from "../desk/state";
-import { Swap } from "../Swap";
+import { useEffect, useRef, useState } from "react";
+import { PlainRecord, PublicRecord } from "../desk/Card";
+import { Desk, type Ink } from "../desk/Desk";
+import { exampleCode, type InvoiceText } from "../desk/example";
+import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
+import { Say } from "../Say";
+import { Choice } from "../Choice";
+import { useStill } from "../smooth";
+import { DraftLink } from "./DraftLink";
 
-export function Hero() {
-  const { mark, reader } = useDesk();
-  const paid = mark === "paid";
-  const note = readers.find((r) => r.id === reader)?.note ?? "";
-  const next = paid ? "Everyone else sees a payment with no wallets and no amount" : "Pay it to see what everyone else can read";
+type Way = "kuitansi" | "plain";
+
+export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change: Partial<InvoiceText>) => void }) {
+  const [way, setWay] = useState<Way>("kuitansi");
+  const [ink, setInk] = useState<Ink | null>(null);
+  const timer = useRef(0);
+  const still = useStill();
+  const plain = way === "plain";
+  const amount = invoice.amount || "0";
+  const pay = () => {
+    clearTimeout(timer.current);
+    setInk(ink ? null : { text: "PAID" });
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   return (
-    <section id="top" className="hero">
-      <div className="say">
-        <h1>
-          <span>Send an invoice. </span>
-          <span>Get paid in BNB. </span>
-          <span>Keep your wallet private</span>
-        </h1>
-        <p>
-          For freelancers and small studios paid in crypto. Your client never learns your address<span className="more">, and the payment shows no names or amounts in public</span>
-        </p>
-        <a className="ticket" href="#/request">
-          Create an invoice
-          <ArrowRight weight="bold" />
-        </a>
-      </div>
-      <noscript>
-        <img className="still" src="/invoice.jpg" width="1200" height="1138" alt="An invoice for 0.25 BNB with the wallet blocked out, above the public record of the payment, which hides the wallets and the amount" />
-      </noscript>
-      <div className="tray">
-        <Swap text={`${note}. ${next}`} />
-        <div className="controls">
-          <button className="press" type="button" onClick={() => showOnDesk({ mark: paid ? "none" : "paid" })}>
-            {paid ? <ArrowCounterClockwise weight="bold" /> : <Stamp weight="fill" />}
-            {paid ? "Start over" : "Pay the example"}
+    <Desk
+      className="hero"
+      ink={ink}
+      under={plain ? "straight to your wallet" : "inside the private pool"}
+      onReady={() => {
+        // The first view ends in a result without a click.
+        timer.current = window.setTimeout(() => setInk({ text: "PAID" }), still ? 0 : 700);
+      }}
+      sheet={
+        <>
+          <SheetHead title="Invoice" whose="Your client's copy" />
+          <SheetRow label="Billed by">
+            <input value={invoice.from} maxLength={22} onChange={(e) => write({ from: e.target.value })} />
+          </SheetRow>
+          <SheetRow label="For">
+            <input value={invoice.job} maxLength={24} onChange={(e) => write({ job: e.target.value })} />
+          </SheetRow>
+          <PayTo code={plain ? "0x7a3f…c21e" : exampleCode} note={plain ? "Your wallet, 12.4 BNB inside" : "One-time code, not a wallet"} />
+          <AmountInput value={invoice.amount} maxLength={6} onChange={(amount) => write({ amount })} />
+        </>
+      }
+      foot={(busy) => (
+        <div className="sheet-foot">
+          <button type="button" className="btn soft" onClick={pay} disabled={busy}>
+            {ink && !busy ? "Start over" : "Pay this invoice"}
           </button>
-          <ToggleGroup.Root
-            className="stubs"
-            type="single"
-            value={reader}
-            onValueChange={(id) => id && showOnDesk({ reader: id as ReaderId })}
-            aria-label="Read the invoice as"
-          >
-            {readers.map((r) => (
-              <ToggleGroup.Item key={r.id} value={r.id} asChild>
-                <motion.button className={`stub ${r.id}`} whileHover={{ y: -5 }} whileTap={{ y: 3 }} initial={false} animate={{ y: reader === r.id ? -9 : 0 }}>
-                  {r.tab}
-                </motion.button>
-              </ToggleGroup.Item>
-            ))}
-          </ToggleGroup.Root>
+          <small>An example. Edit any line, nothing is sent.</small>
         </div>
+      )}
+      card={(landed) => (landed && plain ? <PlainRecord amount={amount} /> : <PublicRecord paid={landed} />)}
+    >
+      <div className="say">
+        <h1>Get paid in BNB without showing your wallet</h1>
+        <p className="lead">
+          Send your client an invoice link. They pay through Privacy Pools v2 and never get your address, and you still get a receipt you can prove.
+        </p>
+        <Choice<Way>
+          legend="How does your client pay?"
+          value={way}
+          onChange={setWay}
+          options={[
+            ["kuitansi", "With Kuitansi"],
+            ["plain", "Plain transfer"],
+          ]}
+        />
+        <div className="result" aria-live="polite">
+          <strong>
+            <Say text={plain ? "Your client can look up your wallet" : "Your wallet stays private"} />
+          </strong>
+          <p>
+            {plain
+              ? "The address on the invoice shows them your balance and who else pays you."
+              : `Your client reads your name, the job and ${amount} BNB. The public record of the payment has none of it.`}
+          </p>
+        </div>
+        <DraftLink invoice={invoice} />
       </div>
-    </section>
+    </Desk>
   );
 }

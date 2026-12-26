@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import { TaskStatus } from "./TaskStatus";
 import { useTask } from "./useTask";
 import { connect, useWallet, type Connected } from "./wallet";
-import { TaskStatus } from "./TaskStatus";
 
 /** Shows its children once a wallet is connected and registered with the pool. */
 export function Connect({ why, children }: { why: string; children: (wallet: Connected) => ReactNode }) {
@@ -10,36 +10,56 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
 
   if (wallet?.registered) return children(wallet);
 
+  const open = () => task.run("Waiting for your wallet", async () => setWallet(await connect()));
+  const register = (wallet: Connected) =>
+    task.run("Registering on BNB Chain", async () => {
+      await wallet.session.registerKeystore();
+      setWallet({ ...wallet, registered: true });
+    });
+
   return (
     <div className="connect">
-      <p>{why}</p>
       {!window.ethereum && !import.meta.env.DEV ? (
-        <p className="warn">
-          No wallet found in this browser. Open this page in a browser with a BNB Chain wallet, or{" "}
-          <a href="#/verify?sample=real">check a sample receipt</a>, which needs none.
-        </p>
+        <NoWallet />
       ) : !wallet ? (
-        <button type="button" onClick={() => task.run("Waiting for your wallet", async () => setWallet(await connect()))} disabled={!!task.busy}>
-          Connect wallet
-        </button>
+        <>
+          <p>{why}</p>
+          <button type="button" className="btn" onClick={open} disabled={!!task.busy}>
+            Connect wallet
+          </button>
+          <p className="aside">If BNB Chain is missing from your wallet, it is added for you. You approve it there.</p>
+        </>
+      ) : wallet.gas === 0n ? (
+        <>
+          <h2>This wallet needs a little BNB</h2>
+          <p>Registering is a normal transaction, so it has a network fee. Send some BNB on BNB Chain to this address, then check again.</p>
+          <code className="link">{wallet.address}</code>
+          <button type="button" className="btn" onClick={open} disabled={!!task.busy}>
+            Check again
+          </button>
+        </>
       ) : (
         <>
-          <p>First time in the pool: register this wallet once so others can pay it privately. Costs gas only.</p>
-          <button
-            type="button"
-            disabled={!!task.busy}
-            onClick={() =>
-              task.run("Registering on BNB Chain", async () => {
-                await wallet.session.registerKeystore();
-                setWallet({ ...wallet, registered: true });
-              })
-            }
-          >
+          <h2>Register this wallet once</h2>
+          <p>The pool needs it before anyone can pay you privately. You pay only the network fee.</p>
+          <button type="button" className="btn" onClick={() => register(wallet)} disabled={!!task.busy}>
             Register wallet
           </button>
         </>
       )}
       <TaskStatus task={task} />
     </div>
+  );
+}
+
+function NoWallet() {
+  return (
+    <>
+      <h2>This browser has no wallet yet</h2>
+      <p>Install one that supports BNB Chain, then reload this page. On a phone, open this page in your wallet app's own browser.</p>
+      <a className="btn" href="https://metamask.io/download" target="_blank" rel="noreferrer">
+        Get a wallet
+      </a>
+    </>
   );
 }

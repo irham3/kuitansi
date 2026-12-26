@@ -1,9 +1,10 @@
 import type { PoolSession } from "@0xbow/privacy-pools-v2-sdk";
 import { createContext, useContext } from "react";
-import { createWalletClient, custom, http, type Account, type Chain, type EIP1193Provider, type Transport, type WalletClient } from "viem";
+import { createPublicClient, createWalletClient, custom, http, UserRejectedRequestError, type Account, type Chain, type EIP1193Provider, type Transport, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
 import { endpoints } from "../pool/config";
+import { WRONG_NETWORK } from "./explain";
 
 declare global {
   interface Window {
@@ -15,6 +16,22 @@ export interface Connected {
   address: `0x${string}`;
   session: PoolSession;
   registered: boolean;
+  /** BNB outside the pool. Null when the chain did not say. */
+  gas: bigint | null;
+}
+
+/** Moves the wallet to BNB Chain, and adds the network first if the wallet does not know it. */
+async function moveToBnbChain(provider: WalletClient): Promise<void> {
+  try {
+    await provider.switchChain({ id: bsc.id }).catch((cause: unknown) => {
+      if (cause instanceof UserRejectedRequestError) throw cause;
+      return provider.addChain({ chain: bsc });
+    });
+  } catch (cause) {
+    throw new Error(WRONG_NETWORK, { cause });
+  }
+  // Some wallets add a network without moving to it.
+  if ((await provider.getChainId()) !== bsc.id) throw new Error(WRONG_NETWORK);
 }
 
 export async function walletClient(): Promise<WalletClient<Transport, Chain, Account>> {
@@ -27,11 +44,7 @@ export async function walletClient(): Promise<WalletClient<Transport, Chain, Acc
   const provider = createWalletClient({ chain: bsc, transport: custom(window.ethereum) });
   const [address] = await provider.requestAddresses();
   if (!address) throw new Error("The wallet shared no account.");
-  if ((await provider.getChainId()) !== bsc.id) {
-    await provider.switchChain({ id: bsc.id }).catch((cause: unknown) => {
-      throw new Error("Kuitansi works on BNB Chain only. Switch the network in your wallet, then connect again.", { cause });
-    });
-  }
+  if ((await provider.getChainId()) !== bsc.id) await moveToBnbChain(provider);
   return createWalletClient({ account: address, chain: bsc, transport: custom(window.ethereum) }) as unknown as WalletClient<
     Transport,
     Chain,
@@ -45,7 +58,9 @@ export async function connect(): Promise<Connected> {
   // The SDK and its proving code are large; they load when a wallet connects.
   const { fetchRelayer, openSession } = await import("../pool/session");
   const session = await openSession(client, address, endpoints, { relayers: [await fetchRelayer()] });
-  return { address, session, registered: await session.isKeystoreRegistered() };
+  const chain = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
+  const [registered, gas] = await Promise.all([session.isKeystoreRegistered(), chain.getBalance({ address }).catch(() => null)]);
+  return { address, session, registered, gas };
 }
 
 export const WalletContext = createContext<{ wallet: Connected | null; setWallet: (wallet: Connected) => void }>({

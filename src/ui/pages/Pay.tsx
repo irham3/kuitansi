@@ -8,11 +8,14 @@ import { BNB, isBnb } from "../../pool/bnb";
 import { payerReceipt } from "../../pool/receipt";
 import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
-import { exampleOnDesk, useOnDesk } from "../desk/state";
+import { Card, PublicRecord, type CardRow } from "../desk/Card";
+import { ends } from "../desk/example";
+import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
 import { bnb, download, short } from "../format";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import type { Connected } from "../wallet";
+import { Workbench } from "../Workbench";
 
 export default function Pay({ code }: { code: string }) {
   const invoice = useMemo(() => {
@@ -31,38 +34,81 @@ export default function Pay({ code }: { code: string }) {
 }
 
 function Damaged() {
-  useOnDesk(exampleOnDesk);
   return (
-      <>
-        <h1>Pay an invoice</h1>
-        <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay.</p>
-        <p>
-          <a href="#/request">Create an invoice of your own</a>
-        </p>
-      </>
+    <Workbench
+      head={
+        <>
+          <h1>Pay an invoice</h1>
+          <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay.</p>
+        </>
+      }
+      ink={null}
+      under=""
+      sheet={
+        <>
+          <SheetHead title="Invoice" whose="No link opened" />
+          <SheetLine label="Billed by" plain>Not readable</SheetLine>
+          <SheetLine label="For" plain>Not readable</SheetLine>
+          <SheetLine label="Pay to" plain>Not readable</SheetLine>
+        </>
+      }
+      card={() => <PublicRecord paid={false} />}
+    >
+      <div className="go">
+        <a className="btn" href="#how">
+          See how paying works
+        </a>
+        <a href="#/request">Write an invoice</a>
+      </div>
+    </Workbench>
   );
 }
 
 type OpenInvoice = Invoice & { payment: PaymentRequest };
 
+/** Who put the payment on chain. Not known for a payment made before this page was opened. */
+type Route = "relayer" | "wallet" | "unknown";
+
+const senders = { relayer: "0xbow's relayer", wallet: "Your wallet" };
+
+function paidRows(route: Route): CardRow[] {
+  const hidden: CardRow[] = [["Paid to", "Not shown", "none"], ["Amount", "Not shown", "none"]];
+  if (route === "unknown") return hidden;
+  const sender: CardRow = ["Sent by", senders[route]];
+  return route === "relayer" ? [sender, ["You", "Not shown", "none"], ...hidden] : [sender, ...hidden];
+}
+
+const paidInk = { text: "PAID" };
+
 function Bill({ invoice }: { invoice: OpenInvoice }) {
-  const [paid, setPaid] = useState(false);
-  useOnDesk({
-    view: "invoice",
-    reader: "client",
-    mark: paid ? "paid" : "none",
-    invoice: { from: invoice.from, job: invoice.memo, amount: formatEther(BigInt(invoice.payment.amount)) },
-  });
+  const [route, setRoute] = useState<Route | null>(null);
   return (
-    <>
-      <h1>
-        Pay {invoice.from} <span className="figure">{bnb(invoice.payment.amount)}</span>
-      </h1>
-      {invoice.memo && <p>{invoice.memo}</p>}
-      <Connect why="Connect the wallet you pay from. The person you pay will not learn its address.">
-        {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setPaid} />}
+    <Workbench
+      head={
+        <>
+          <h1>
+            Pay {invoice.from} <span className="figure">{bnb(invoice.payment.amount)}</span>
+          </h1>
+          {invoice.memo && <p>{invoice.memo}</p>}
+        </>
+      }
+      ink={route && paidInk}
+      under="inside the private pool"
+      sheet={
+        <>
+          <SheetHead title="Invoice" whose="Your copy" />
+          <SheetLine label="Billed by">{invoice.from}</SheetLine>
+          <SheetLine label="For">{invoice.memo || "Not stated"}</SheetLine>
+          <PayTo code={ends(invoice.payment.noteAddressHashes[0] ?? "0x0")} note="One-time code, not a wallet" />
+          <Amount value={formatEther(BigInt(invoice.payment.amount))} />
+        </>
+      }
+      card={(landed) => (landed && route ? <Card title="What the public can look up" rows={paidRows(route)} /> : <PublicRecord paid={false} />)}
+    >
+      <Connect why="Connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key.">
+        {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setRoute} />}
       </Connect>
-    </>
+    </Workbench>
   );
 }
 
@@ -74,7 +120,7 @@ function feeOf(prepared: PrepareTransferResult): bigint | undefined {
 interface Props {
   wallet: Connected;
   invoice: OpenInvoice;
-  onPaid: (paid: boolean) => void;
+  onPaid: (route: Route) => void;
 }
 
 function Counter({ wallet, invoice, onPaid }: Props) {
@@ -90,7 +136,10 @@ function Counter({ wallet, invoice, onPaid }: Props) {
     const saved = localStorage.getItem(receiptKey);
     return saved ? (receiptSchema.safeParse(JSON.parse(saved)).data ?? null) : null;
   });
-  useEffect(() => onPaid(receipt !== null), [receipt, onPaid]);
+  const [route, setRoute] = useState<Route>("unknown");
+  useEffect(() => {
+    if (receipt) onPaid(route);
+  }, [receipt, route, onPaid]);
   const book = (): LineageBook => JSON.parse(localStorage.getItem(bookKey) ?? "{}") as LineageBook;
   const amount = BigInt(invoice.payment.amount);
 
@@ -137,6 +186,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         : await wallet.session.executeTransfer(ready.executeOptions);
       const paid = payerReceipt(ready, result.txReceipt.txHash, invoice.memo);
       localStorage.setItem(receiptKey, JSON.stringify(paid));
+      setRoute(viaRelayer ? "relayer" : "wallet");
       setReceipt(paid);
     });
 
@@ -147,7 +197,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
       <section className="panel">
         <h2>Paid</h2>
         <p>Keep the receipt. It proves this one payment and nothing else you have done.</p>
-        <button onClick={() => download("kuitansi-receipt.json", receipt)}>Download receipt</button>
+        <button type="button" className="btn" onClick={() => download("kuitansi-receipt.json", receipt)}>Download receipt</button>
         <a href={`${BNB.explorer}/tx/${receipt.payment.txHash}`} target="_blank" rel="noreferrer">
           See the transaction
         </a>
@@ -158,7 +208,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   return (
     <>
       <section className="panel">
-        <button onClick={look} disabled={!!task.busy}>
+        <button type="button" className="btn" onClick={look} disabled={!!task.busy}>
           {looked ? "Check again" : "Find my funds in the pool"}
         </button>
         {pending.length > 0 && (
@@ -182,7 +232,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
               <p>Nothing has been paid from this deposit on this browser.</p>
             )}
             {!prepared && (
-              <button onClick={prove} disabled={!!task.busy}>
+              <button type="button" className="btn" onClick={prove} disabled={!!task.busy}>
                 Prepare payment
               </button>
             )}
@@ -195,10 +245,10 @@ function Counter({ wallet, invoice, onPaid }: Props) {
                 ? "No relayer quoted a fee."
                 : `Relayer fee: ${formatEther(fee)} BNB. The relayer submits, so your wallet does not appear on chain.`}
             </p>
-            <button onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
+            <button type="button" className="btn" onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
               Pay privately
             </button>
-            <button className="quiet" onClick={() => send(false)} disabled={!!task.busy}>
+            <button type="button" className="quiet" onClick={() => send(false)} disabled={!!task.busy}>
               Send from my wallet instead (shows that you used the pool)
             </button>
           </>

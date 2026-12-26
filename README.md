@@ -11,32 +11,23 @@
 
 Private invoices on BNB Chain: get paid without showing your wallet, and prove one payment without showing the rest.
 
-**Live:** https://kuitansi-app.pages.dev (BNB Chain mainnet, real funds, not audited) · **Demo video:** recorded, not uploaded yet.
+## Use it
 
-<table>
-  <tr>
-    <td>Built on</td>
-    <td><a href="https://www.bnbchain.org"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/partners/bnb-chain-logo.svg" /><img src="public/brand/partners/bnb-chain-logo-black.svg" alt="BNB Chain" width="160" /></picture></a></td>
-    <td>Uses</td>
-    <td><a href="https://docs.privacypools.com"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/partners/privacypools-logo-dark.svg" /><img src="public/brand/partners/privacypools-logo.svg" alt="" width="32" align="middle" /></picture> Privacy Pools v2</a></td>
-  </tr>
-</table>
+**https://kuitansi-app.pages.dev** runs in the browser. There is nothing to install and no account.
 
-"Kuitansi" is Indonesian for a receipt. Made for the BNB Privacy Hackathon. The logos belong to their owners, who do not endorse this project.
+1. **Make an invoice link, no wallet needed.** Write your name, the job and an amount on the pad, then press "Make this invoice link". Your client can open and read this draft, but cannot pay it yet.
+2. **[Check a sample receipt](https://kuitansi-app.pages.dev/#/verify?sample=real), no wallet needed.** The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it. [The forged one](https://kuitansi-app.pages.dev/#/verify?sample=forged) has its amount raised a hundred times and fails the maths.
+3. **[Get paid for real](https://kuitansi-app.pages.dev/#/request).** Connect a BNB Chain wallet and register it once. The app adds the network if your wallet lacks it, and tells you if you need BNB for the fee. Then send the final link.
+
+Paying needs a deposit of at least 0.02 BNB in the pool, and approval can take up to 7 days. The [docs](https://kuitansi-app.pages.dev/#/docs) cover each step, fees and backups.
+
+> The site runs on BNB Chain mainnet with real funds. The code is not audited, and nobody has made a mainnet payment with it yet.
+
+![The receipt page after a forged sample: the amount gives another number than the one in the file, so the stamp says Not proven](docs/check.jpg)
 
 ## The problem
 
 Send someone your BNB address and they can read every coin you hold and everyone else who pays you. Freelancers and small studios do this each time they invoice. When an accountant or a lender asks for proof of one payment, the usual answer is to hand over the whole wallet.
-
-## Try it without a wallet
-
-1. On the [home page](https://kuitansi-app.pages.dev), press Pay the example. The slip under the invoice shows what everyone else can read. Then switch between Your client, You and Your accountant.
-2. [Check a sample receipt](https://kuitansi-app.pages.dev/#/verify?sample=real). The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it.
-3. [Try a forged one](https://kuitansi-app.pages.dev/#/verify?sample=forged), with the amount raised a hundred times. The amount check fails.
-
-![The receipt page after a forged sample: the two numbers differ, so the stamp says Not proven](docs/check.jpg)
-
-Invoicing and paying need a BNB Chain wallet. Deposits start at 0.02 BNB and can wait up to 7 days for approval.
 
 ## How it works
 
@@ -72,7 +63,7 @@ flowchart LR
     RPC --> Contracts[Privacy Pools v2 contracts]
 ```
 
-![The pool: the client's deposit is public, the payment inside hides the wallet and the amount](docs/pool.jpg)
+![The payer's screen and the payee's screen: the client pays privately from the pool, and the payee sees the invoice paid in full without the client's wallet](docs/pool.jpg)
 
 ## What someone watching learns
 
@@ -86,26 +77,6 @@ flowchart LR
 
 The last row is a real limit of the protocol. The app warns before it happens. See [THREAT-MODEL.md](THREAT-MODEL.md).
 
-## Hackathon requirements
-
-| Requirement or judging line | Where it is met | State |
-| --- | --- | --- |
-| Use the v2 TypeScript SDK for a core operation | Deposit and transfer in [`Pay.tsx`](src/ui/pages/Pay.tsx), withdrawal in [`Request.tsx`](src/ui/pages/Request.tsx), session in [`session.ts`](src/pool/session.ts) | Met |
-| Demonstrate the private flow on BNB Chain | [`e2e/fork.ts`](e2e/fork.ts) runs it on a fork of BNB mainnet | **Not yet on mainnet** |
-| Public repo with setup and working demo | This repo, [Run it](#run-it), live link above | Met |
-| Contract addresses | [Contracts](#contracts). We deploy none | Met |
-| Video up to 3 minutes | Recorded (1:28) | **Not uploaded yet** |
-| Write-up: user problem, SDK features, what stays private | [docs/submission.md](docs/submission.md) | Met |
-| Real-world usefulness (30%) | [The problem](#the-problem): invoices for freelancers and small studios | |
-| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Fee limits are in [known issues](#known-issues) |
-| User experience (20%) | Payment link, one button per step, receipt check without a wallet | |
-| Privacy design (15%) | [What someone watching learns](#what-someone-watching-learns), [THREAT-MODEL.md](THREAT-MODEL.md), the reuse warning in [`lineage.ts`](src/core/lineage.ts) | |
-| Technical execution (10%) | Unit tests in [`test/`](test), the end-to-end fork run, CI | |
-
-## Deposit tags
-
-Every v2 note carries the `label` of the deposit that funded it, and the recipient receives that label. Two people you paid from one deposit can compare receipts and learn they share a payer. Kuitansi keeps a record in your browser of the labels you have paid from, prefers an unused one, and warns you whenever it has to reuse one. It does not trust the name on an invoice, so a second invoice from the same payee also warns. It never merges notes to cover an amount, because that would tie their histories together.
-
 ## Privacy limits
 
 - Deposits and withdrawals are public. Only what happens between them is private.
@@ -113,6 +84,10 @@ Every v2 note carries the `label` of the deposit that funded it, and the recipie
 - A receipt proves a note exists, its amount, and (with a secret or an invoice) who it was for. It does not prove who sent it, or that the money is still unspent.
 - The memo and the name on an invoice are typed by its author and are not verified.
 - Invoice secrets are stored in the browser, unencrypted. Losing them strands payments made to those invoices, so download a sealed backup.
+
+## Deposit tags
+
+Every v2 note carries the `label` of the deposit that funded it, and the recipient receives that label. Two people you paid from one deposit can compare receipts and learn they share a payer. Kuitansi keeps a record in your browser of the labels you have paid from, prefers an unused one, and warns you whenever it has to reuse one. It does not trust the name on an invoice, so a second invoice from the same payee also warns. It never merges notes to cover an amount, because that would tie their histories together.
 
 ## Real and simulated
 
@@ -132,31 +107,21 @@ No mainnet transaction has been sent from this code yet, so there are no transac
 - **A withdrawal is a little smaller than the note.** The relayer adds its fee on top of the amount, so the app withdraws the note minus the quoted fee and a 20% margin. The unused part of the margin stays in the pool as a small note.
 - **Relayer quotes last 60 seconds.** When a quote is close to expiry the app makes a new one, and it asks again if the fee went up by more than 20%.
 
-## Run it
+## Hackathon requirements
 
-Needs Node 22 or newer.
-
-```bash
-git clone https://github.com/irham3/kuitansi.git && cd kuitansi
-```
-
-```bash
-npm install
-```
-
-```bash
-npm run dev
-```
-
-The app talks to BNB Chain mainnet with real funds. Optional settings are in [`.env.example`](.env.example).
-
-To check the code:
-
-```bash
-npm run lint && npm test && npm run build
-```
-
-`npm run e2e` runs the whole flow on a local fork of BNB Chain with no money: register two wallets, deposit, approve, pay one invoice from the wallet and one through the relayer, verify the receipts, reject a forged one, restore a sealed backup on a new device and withdraw through the relayer. It needs [Foundry](https://getfoundry.sh) (`anvil`) and takes about two minutes. `FORK_URL` picks the upstream RPC. `KEEP_DIR=/some/folder npm run e2e` leaves the fork running and writes `dev.env`, so you can click through the app against it.
+| Requirement or judging line | Where it is met | State |
+| --- | --- | --- |
+| Use the v2 TypeScript SDK for a core operation | Deposit and transfer in [`Pay.tsx`](src/ui/pages/Pay.tsx), withdrawal in [`Request.tsx`](src/ui/pages/Request.tsx), session in [`session.ts`](src/pool/session.ts) | Met |
+| Demonstrate the private flow on BNB Chain | [`e2e/fork.ts`](e2e/fork.ts) runs it on a fork of BNB mainnet | **Not yet on mainnet** |
+| Public repo with setup and working demo | This repo, [Use it](#use-it), [Contributing](#contributing) | Met |
+| Contract addresses | [Contracts](#contracts). We deploy none | Met |
+| Video up to 3 minutes | Recorded (1:28) | **Not uploaded yet** |
+| Write-up: user problem, SDK features, what stays private | [docs/submission.md](docs/submission.md) | Met |
+| Real-world usefulness (30%) | [The problem](#the-problem): invoices for freelancers and small studios | |
+| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Fee limits are in [known issues](#known-issues) |
+| User experience (20%) | Payment link, one button per step, receipt check without a wallet | |
+| Privacy design (15%) | [What someone watching learns](#what-someone-watching-learns), [THREAT-MODEL.md](THREAT-MODEL.md), the reuse warning in [`lineage.ts`](src/core/lineage.ts) | |
+| Technical execution (10%) | Unit tests in [`test/`](test), the end-to-end fork run, CI | |
 
 ## Contracts
 
@@ -181,8 +146,37 @@ Things we had to work around, in case they save you a day:
 - A self-submitted withdrawal needs `processorAddress` set to the sender.
 - A verifier must reject numbers at or above the BN254 field size, or "amount + modulus" passes the hash checks.
 
+## Contributing
+
+You only need this to change the code. It takes Node 22 or newer.
+
+```bash
+git clone https://github.com/irham3/kuitansi.git && cd kuitansi && npm install && npm run dev
+```
+
+The local app also talks to BNB Chain mainnet with real funds. Optional settings are in [`.env.example`](.env.example). Before a pull request:
+
+```bash
+npm run lint && npm test && npm run build
+```
+
+`npm run e2e` runs the whole flow on a local fork of BNB Chain with no money: register two wallets, deposit, approve, pay one invoice from the wallet and one through the relayer, verify the receipts, reject a forged one, restore a sealed backup on a new device and withdraw through the relayer. It needs [Foundry](https://getfoundry.sh) (`anvil`) and takes about two minutes. `FORK_URL` picks the upstream RPC. `KEEP_DIR=/some/folder npm run e2e` leaves the fork running and writes `dev.env`, so you can click through the app against it.
+
+## Built with
+
+<table>
+  <tr>
+    <td>Built on</td>
+    <td><a href="https://www.bnbchain.org"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/partners/bnb-chain-logo.svg" /><img src="public/brand/partners/bnb-chain-logo-black.svg" alt="BNB Chain" width="160" /></picture></a></td>
+    <td>Uses</td>
+    <td><a href="https://docs.privacypools.com"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/partners/privacypools-logo-dark.svg" /><img src="public/brand/partners/privacypools-logo.svg" alt="" width="32" align="middle" /></picture> Privacy Pools v2</a></td>
+  </tr>
+</table>
+
+"Kuitansi" is Indonesian for a receipt. Made for the BNB Privacy Hackathon. The logos belong to their owners, who do not endorse this project.
+
 ## Credits and license
 
-Privacy Pools v2 SDK and circuits by [0xbow](https://github.com/0xbow-io). The key-derivation payload is copied from their MIT sample app. Fonts: Atkinson Hyperlegible (OFL).
+Privacy Pools v2 SDK and circuits by [0xbow](https://github.com/0xbow-io). The key-derivation payload is copied from their MIT sample app. The desk pictures are our own renders ([CREDITS.md](CREDITS.md)). Fonts: Schibsted Grotesk and Reddit Mono (OFL).
 
 [MIT](LICENSE). Security reports: [SECURITY.md](SECURITY.md).
