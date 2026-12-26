@@ -11,8 +11,7 @@
 
 Private invoices on BNB Chain: get paid without showing your wallet, and prove one payment without showing the rest.
 
-**Live:** https://kuitansi-theta.vercel.app (BNB Chain mainnet, real funds, not audited)
-**Demo video:** recorded, not uploaded yet.
+**Live:** https://kuitansi-theta.vercel.app (BNB Chain mainnet, real funds, not audited) · **Demo video:** recorded, not uploaded yet.
 
 <table>
   <tr>
@@ -25,8 +24,6 @@ Private invoices on BNB Chain: get paid without showing your wallet, and prove o
 
 "Kuitansi" is Indonesian for a receipt. Made for the BNB Privacy Hackathon. The logos belong to their owners, who do not endorse this project.
 
-![Front page: an example invoice on a desk with the wallet blocked out, above the public record, which hides the wallet and the amount](docs/home-desktop.jpg)
-
 ## The problem
 
 Send someone your BNB address and they can read every coin you hold and everyone else who pays you. Freelancers and small studios do this each time they invoice. When an accountant or a lender asks for proof of one payment, the usual answer is to hand over the whole wallet.
@@ -36,6 +33,8 @@ Send someone your BNB address and they can read every coin you hold and everyone
 1. On the [home page](https://kuitansi-theta.vercel.app), press Pay the example. The slip under the invoice shows what everyone else can read. Then switch between Your client, You and Your accountant.
 2. [Check a sample receipt](https://kuitansi-theta.vercel.app/#/verify?sample=real). The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it.
 3. [Try a forged one](https://kuitansi-theta.vercel.app/#/verify?sample=forged), with the amount raised a hundred times. The amount check fails.
+
+![The receipt page after a forged sample: the two numbers differ, so the stamp says Not proven](docs/check.jpg)
 
 Invoicing and paying need a BNB Chain wallet. Deposits start at 0.02 BNB and can wait up to 7 days for approval.
 
