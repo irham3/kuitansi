@@ -1,7 +1,5 @@
-import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
-import "@fontsource-variable/atkinson-hyperlegible-mono/wght.css";
-import "@fontsource-variable/besley/wght.css";
-import "@fontsource/kalam/latin-400.css";
+import "@fontsource-variable/schibsted-grotesk/wght.css";
+import "@fontsource-variable/reddit-mono/wght.css";
 import "lenis/dist/lenis.css";
 import "./theme.css";
 import { StrictMode } from "react";

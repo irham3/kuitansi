@@ -1,5 +1,5 @@
 import type { PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { createPublicClient, formatEther, http } from "viem";
 import { bsc } from "viem/chains";
 import { decodeInvoice } from "../../core/invoice";
@@ -7,11 +7,13 @@ import { commitmentOf, receiptSchema, verifyReceipt, type Receipt, type Verdict 
 import { sampleReceipt } from "../../core/sample";
 import { BNB, COMMITMENTS_ABI } from "../../pool/bnb";
 import { endpoints } from "../../pool/config";
-import { ends } from "../desk/sampleCheck";
-import { useOnDesk, type CheckText } from "../desk/state";
+import { Card, type CardRow } from "../desk/Card";
+import { ends } from "../desk/example";
+import { Amount, SheetHead, SheetLine } from "../desk/Sheet";
 import { Slip } from "../Slip";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
+import { Workbench } from "../Workbench";
 
 async function check(receiptText: string, invoiceLink: string) {
   const { parsePaymentRequest, PoseidonHashService } = await import("@0xbow/privacy-pools-v2-sdk");
@@ -45,25 +47,28 @@ async function check(receiptText: string, invoiceLink: string) {
 type Result = Awaited<ReturnType<typeof check>>;
 
 const failures: Record<string, string> = {
-  "A BNB payment in the Privacy Pools v2 pool on BNB Chain": "ANOTHER POOL",
-  "Amount and token match the note": "THE NUMBERS DIFFER",
-  "The pool holds this note on chain": "NOT ON BNB CHAIN",
+  "A BNB payment in the Privacy Pools v2 pool on BNB Chain": "it names another pool",
+  "Amount and token match the note": "the numbers differ",
+  "The pool holds this note on chain": "not in the pool",
 };
 
-/** The checked file as the desk shows it. */
-function onDesk({ receipt, verdict, sum }: Result): CheckText {
-  const failed = verdict.checks.find((item) => !item.ok);
-  const unnamed = verdict.recipient === "unproven";
-  return {
-    example: false,
-    job: receipt.payment.memo || "Not stated",
-    amount: formatEther(BigInt(receipt.note.value)),
-    claimed: ends(receipt.note.commitment),
-    sum: ends(sum),
-    ok: verdict.ok,
-    stamp: !verdict.ok ? "NOT PROVEN" : unnamed ? "IN POOL" : "PAID",
-    reason: failed ? (failures[failed.name] ?? "A CHECK FAILED") : unnamed ? "RECIPIENT NOT SHOWN" : "INSIDE THE POOL",
-  };
+/** The stamp that lands on the checked receipt, and the reason in small print. */
+function stampFor({ verdict }: Result) {
+  if (!verdict.ok) {
+    const failed = verdict.checks.find((item) => !item.ok);
+    return { text: "NOT PROVEN", under: (failed && failures[failed.name]) ?? "a check failed" };
+  }
+  return verdict.recipient === "unproven" ? { text: "IN POOL", under: "recipient not shown" } : { text: "PAID", under: "inside the private pool" };
+}
+
+/** The two numbers the check compares, and whether the pool holds the first one. */
+function chainRows({ receipt, verdict, sum }: Result): CardRow[] {
+  const held = verdict.checks.find((item) => item.name === "The pool holds this note on chain")?.ok;
+  return [
+    ["Number in the file", ends(receipt.note.commitment), "mono"],
+    ["Number its amount gives", ends(sum), "mono"],
+    ["In the pool", held ? "Yes" : "Not confirmed", held ? undefined : "none"],
+  ];
 }
 
 function stampText(verdict: Verdict) {
@@ -76,11 +81,35 @@ const samples = {
   forged: "The same sample with the amount raised a hundred times. The maths should catch it.",
 };
 
+function Unchecked() {
+  return (
+    <>
+      <SheetHead title="Receipt" whose="Waiting for a file" />
+      <SheetLine label="For" plain>Read from the file</SheetLine>
+      <SheetLine label="Paid to" plain>Read from the file</SheetLine>
+      <SheetLine label="Amount" plain>Read from the file</SheetLine>
+    </>
+  );
+}
+
+const paidTo = { wallet: "Wallet named in the file", invoice: "Holder of the invoice", unproven: "Not shown" };
+
+function Checked({ result: { receipt, verdict } }: { result: Result }) {
+  return (
+    <>
+      <SheetHead title="Receipt" whose="As the file says" />
+      <SheetLine label="For" note="Typed by the issuer">{receipt.payment.memo || "Not stated"}</SheetLine>
+      <SheetLine label="Paid to" plain={verdict.recipient === "unproven"}>{paidTo[verdict.recipient]}</SheetLine>
+      <Amount value={formatEther(BigInt(receipt.note.value))} />
+    </>
+  );
+}
+
 export default function Verify({ sample }: { sample: string | null }) {
   const which = sample === "real" || sample === "forged" ? sample : null;
   const task = useTask();
   const [result, setResult] = useState<Result | null>(null);
-  useOnDesk({ view: "check", check: result ? onDesk(result) : null });
+  const ink = useMemo(() => result && stampFor(result), [result]);
 
   const verify = (text: string, invoice: string) =>
     task.run("Checking against BNB Chain", async () => {
@@ -95,9 +124,18 @@ export default function Verify({ sample }: { sample: string | null }) {
   useEffect(() => runSample(), []);
 
   return (
-    <>
-      <h1>Check a receipt</h1>
-      <p>No wallet and no account. The maths runs on your device and one value is read from BNB Chain.</p>
+    <Workbench
+      head={
+        <>
+          <h1>Check a receipt</h1>
+          <p>No wallet and no account. The maths runs on your device and one value is read from BNB Chain</p>
+        </>
+      }
+      ink={ink}
+      under={ink?.under ?? ""}
+      sheet={result ? <Checked result={result} /> : <Unchecked />}
+      card={() => <Card title="What we compare" rows={result ? chainRows(result) : [["Receipts", "None opened yet", "none"]]} />}
+    >
       <form
         className="panel"
         action={async (form) => verify(await (form.get("receipt") as File).text(), String(form.get("invoice")))}
@@ -110,7 +148,7 @@ export default function Verify({ sample }: { sample: string | null }) {
           Invoice link it should answer (optional)
           <input name="invoice" spellCheck={false} />
         </label>
-        <button disabled={!!task.busy}>Check receipt</button>
+        <button className="btn" disabled={!!task.busy}>Check receipt</button>
       </form>
       <p className="samples">
         No receipt at hand? <a href="#/verify?sample=real">Check a sample</a> or{" "}
@@ -123,9 +161,8 @@ export default function Verify({ sample }: { sample: string | null }) {
       </p>
       {result && (
         <>
-          <p className={result.verdict.ok ? "stamp" : "stamp bad"}>
-            {stampText(result.verdict)}
-          </p>
+          <section className="panel">
+          <h2>{stampText(result.verdict)}</h2>
           <ul className="checks">
             {result.verdict.checks.map((item) => (
               <li key={item.name} className={item.ok ? "" : "bad"}>
@@ -133,9 +170,10 @@ export default function Verify({ sample }: { sample: string | null }) {
               </li>
             ))}
           </ul>
+          </section>
           <Slip receipt={result.receipt} verdict={result.verdict} />
         </>
       )}
-    </>
+    </Workbench>
   );
 }

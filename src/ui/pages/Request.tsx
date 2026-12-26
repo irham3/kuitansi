@@ -5,11 +5,14 @@ import { encodeInvoice } from "../../core/invoice";
 import { BNB, isBnb } from "../../pool/bnb";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../../pool/relay";
 import { Connect } from "../Connect";
-import { useOnDesk } from "../desk/state";
+import { PublicRecord } from "../desk/Card";
+import { ends } from "../desk/example";
+import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { bnb, download, short } from "../format";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import { useWallet, type Connected } from "../wallet";
+import { Workbench } from "../Workbench";
 
 async function readBackup(file: File) {
   try {
@@ -20,17 +23,18 @@ async function readBackup(file: File) {
 }
 
 const blank = { from: "", job: "", amount: "" };
+const FORM = "invoice";
+const sent = { text: "READY" };
 
 export default function Request() {
   const { wallet } = useWallet();
   const task = useTask();
   const [draft, setDraft] = useState(blank);
-  const [link, setLink] = useState("");
-  useOnDesk({ view: "invoice", reader: "client", mark: link ? "sent" : "none", invoice: draft });
+  const [made, setMade] = useState<{ link: string; code: string } | null>(null);
 
   const write = (change: Partial<typeof blank>) => {
     setDraft({ ...draft, ...change });
-    setLink("");
+    setMade(null);
   };
 
   const createInvoice = (wallet: Connected) =>
@@ -39,40 +43,51 @@ export default function Request() {
       if (amount === 0n) throw new Error("The amount must be more than zero.");
       const request = await wallet.session.generatePaymentRequest({ amount: toHex(amount), tokenId: BNB.native });
       const code = encodeInvoice({ v: 1, from: draft.from, memo: draft.job, request: serializePaymentRequest(request) });
-      setLink(`${location.origin}${location.pathname}#/pay?i=${code}`);
+      setMade({ link: `${location.origin}${location.pathname}#/pay?i=${code}`, code: ends(request.noteAddressHashes[0] ?? "0x0") });
     });
 
   return (
-    <>
-      <h1>Write the invoice</h1>
+    <Workbench
+      head={
+        <>
+          <h1>Write the invoice</h1>
+          <p>Fill in the paper, then make a link. Your wallet address goes on neither</p>
+        </>
+      }
+      ink={made && sent}
+      under="to send to your client"
+      sheet={
+        <>
+          <SheetHead title="Invoice" whose="Your client's copy" />
+          <SheetRow label="Billed by">
+            <input form={FORM} required maxLength={60} autoComplete="organization" placeholder="Your name" value={draft.from} onChange={(e) => write({ from: e.target.value })} />
+          </SheetRow>
+          <SheetRow label="For">
+            <input form={FORM} maxLength={200} placeholder="The job" value={draft.job} onChange={(e) => write({ job: e.target.value })} />
+          </SheetRow>
+          <PayTo code={made?.code ?? "One-time code"} note={made ? "One-time code, not a wallet" : "Made with the link"} />
+          <AmountInput form={FORM} required pattern="\d+(\.\d{1,18})?" title="A number such as 0.25" placeholder="0.00" value={draft.amount} onChange={(amount) => write({ amount })} />
+        </>
+      }
+      card={() => <PublicRecord paid={false} />}
+    >
       <form
+        id={FORM}
         className="panel"
         onSubmit={(event) => {
           event.preventDefault();
           if (wallet?.registered) void createInvoice(wallet);
         }}
       >
-        <label>
-          Your name on the invoice
-          <input required maxLength={60} autoComplete="organization" value={draft.from} onChange={(e) => write({ from: e.target.value })} />
-        </label>
-        <label>
-          What it is for
-          <input maxLength={200} value={draft.job} onChange={(e) => write({ job: e.target.value })} />
-        </label>
-        <label>
-          Amount in BNB
-          <input required inputMode="decimal" pattern="\d+(\.\d{1,18})?" title="A number such as 0.25" value={draft.amount} onChange={(e) => write({ amount: e.target.value.trim() })} />
-        </label>
-        <Connect why="Connect the wallet that gets the money. Its address goes on neither the invoice nor the payment.">
-          {() => <button disabled={!!task.busy}>Create payment link</button>}
+        <Connect why="Connect the wallet that gets the money. Kuitansi never asks for its secret phrase or private key.">
+          {() => <button className="btn" disabled={!!task.busy}>Create payment link</button>}
         </Connect>
         <TaskStatus task={task} />
       </form>
 
-      {link && <PaymentLink link={link} />}
+      {made && <PaymentLink link={made.link} />}
       {wallet?.registered && <Funds wallet={wallet} />}
-    </>
+    </Workbench>
   );
 }
 
@@ -84,6 +99,7 @@ function PaymentLink({ link }: { link: string }) {
       <code className="link">{link}</code>
       <button
         type="button"
+        className="btn"
         disabled={!!task.busy}
         onClick={() =>
           task.run("Copying", async () => {
@@ -144,7 +160,7 @@ function Funds({ wallet }: { wallet: Connected }) {
     <>
       <section className="panel">
         <h2>Your funds in the pool</h2>
-        <button onClick={refresh} disabled={!!task.busy}>
+        <button type="button" className="btn" onClick={refresh} disabled={!!task.busy}>
           Check for funds
         </button>
         {notes.length === 0 && (

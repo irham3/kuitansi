@@ -7,12 +7,12 @@ const recipientText = {
   unproven: "Not shown by this file alone",
 };
 
-/** The receipt as a paper slip: what it shows in ink, what it keeps back in carbon. */
+/** What the receipt shows, and what it keeps back. */
 export function Slip({ receipt, verdict }: { receipt: Receipt; verdict: Verdict }) {
   const { note, payment } = receipt;
   const wallet = verdict.recipient === "wallet" && note.ownerAddress ? `0x${BigInt(note.ownerAddress).toString(16).padStart(40, "0")}` : "";
   return (
-    <article className="slip" aria-label="What this receipt reveals">
+    <article className="slip panel" aria-label="What this receipt reveals">
       <h2>What this receipt reveals</h2>
       <dl>
         <dt>Amount</dt>
@@ -37,9 +37,9 @@ export function Slip({ receipt, verdict }: { receipt: Receipt; verdict: Verdict 
           <small>Two receipts with the same tag were paid from the same deposit.</small>
         </dd>
         <dt>Payer's wallet</dt>
-        <dd className="carbon">not in the file</dd>
+        <dd className="kept">not in the file</dd>
         <dt>Payer's balance and other payments</dt>
-        <dd className="carbon">not in the file</dd>
+        <dd className="kept">not in the file</dd>
       </dl>
     </article>
   );

@@ -19,7 +19,7 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
           <a href="#/verify?sample=real">check a sample receipt</a>, which needs none.
         </p>
       ) : !wallet ? (
-        <button type="button" onClick={() => task.run("Waiting for your wallet", async () => setWallet(await connect()))} disabled={!!task.busy}>
+        <button type="button" className="btn" onClick={() => task.run("Waiting for your wallet", async () => setWallet(await connect()))} disabled={!!task.busy}>
           Connect wallet
         </button>
       ) : (
@@ -27,6 +27,7 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
           <p>First time in the pool: register this wallet once so others can pay it privately. Costs gas only.</p>
           <button
             type="button"
+            className="btn"
             disabled={!!task.busy}
             onClick={() =>
               task.run("Registering on BNB Chain", async () => {
