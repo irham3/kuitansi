@@ -7,17 +7,22 @@
     <meta name="robots" content="noindex" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #c4c9ce url(/desk/desk.webp) center / cover; color: #16191d; font: 1.0625rem/1.5 system-ui, sans-serif; }
-      main { margin: 1.25rem; max-width: 26rem; padding: 3.6rem 2rem 2rem; background: linear-gradient(#363b41 0 34px, #8d949b 34px 36px, #f6f7f7 40px); box-shadow: 3px 3px 0 #cfd4d9, 5px 6px 0 #363b41, 26px 20px 30px -6px #1b232c80; }
-      h1 { font-size: 2.2rem; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 0.8rem; }
+      html, body { overflow-x: clip; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #c4c8cc url(/desk/desk.webp) center / cover; color: #16191d; font: 1.0625rem/1.5 system-ui, sans-serif; }
+      /* The same rendered pad as the app: one centimetre is 34 px, with a 2 cm margin for the shadow. */
+      main { position: relative; isolation: isolate; box-sizing: border-box; width: min(24rem, calc(100vw - 3rem)); min-height: 28rem; padding: 4.6rem 2.2rem 2rem; background: #eceeef; }
+      main::before { content: ""; position: absolute; z-index: -1; inset: -68px; border: solid transparent; border-width: 136px 170px; border-image: url(/desk/pad.webp) 304 380 fill; }
+      h1 { margin: 0 0 0.9rem; font-size: 2.2rem; line-height: 1.05; letter-spacing: -0.035em; }
+      p { margin: 0 0 1.4rem; }
       a { display: inline-block; padding: 0.65rem 1.1rem; border-radius: 7px; background: #16191d; color: #fff; font-weight: 650; text-decoration: none; }
+      a:focus-visible { outline: 2.5px solid #16191d; outline-offset: 3px; }
     </style>
   </head>
   <body>
     <main>
       <h1>This page does not exist</h1>
-      <p>The address is mistyped or the page is gone. Your funds and invoices are not affected</p>
-      <p><a href="/">Go to the front page</a></p>
+      <p>The address is mistyped or the page is gone. Your funds and invoices are not affected.</p>
+      <a href="/">Go to the front page</a>
     </main>
   </body>
 </html>

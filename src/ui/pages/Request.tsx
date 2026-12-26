@@ -5,6 +5,7 @@ import { decodeDraft, encodeInvoice } from "../../core/invoice";
 import { BNB, isBnb } from "../../pool/bnb";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../../pool/relay";
 import { Connect } from "../Connect";
+import { DraftLink } from "../home/DraftLink";
 import { PublicRecord } from "../desk/Card";
 import { ends } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
@@ -62,7 +63,7 @@ export default function Request({ code }: { code: string }) {
       head={
         <>
           <h1>Write the invoice</h1>
-          <p>Fill in the paper, then make a link. Your wallet address goes on neither</p>
+          <p>Fill in the paper, then make a link. Your wallet address is on neither.</p>
         </>
       }
       ink={made && sent}
@@ -96,6 +97,12 @@ export default function Request({ code }: { code: string }) {
         <TaskStatus task={task} />
       </form>
 
+      {!wallet && (
+        <section className="panel">
+          <h2>Or send a draft first</h2>
+          <DraftLink invoice={draft} aside />
+        </section>
+      )}
       {made && <PaymentLink link={made.link} />}
       {wallet?.registered && <Funds wallet={wallet} />}
     </Workbench>

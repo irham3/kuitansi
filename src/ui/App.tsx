@@ -2,6 +2,7 @@ import { GithubLogo } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { motion, MotionConfig } from "motion/react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorPage } from "./ErrorPage";
+import Docs from "./pages/Docs";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import { source } from "./links";
@@ -24,6 +25,7 @@ const nav = [
   ["#how", "Paying an invoice"],
   ["#copies", "Who reads what"],
   ["#/verify", "Check a receipt"],
+  ["#/docs", "Docs"],
 ] as const;
 
 const titles: Record<string, string> = {
@@ -31,6 +33,7 @@ const titles: Record<string, string> = {
   "#/request": "Get paid | Kuitansi",
   "#/draft": "A draft invoice | Kuitansi",
   "#/pay": "Pay an invoice | Kuitansi",
+  "#/docs": "Docs | Kuitansi",
   "#/verify": "Check a receipt | Kuitansi",
 };
 
@@ -42,6 +45,7 @@ function pageFor(path: string, params: URLSearchParams): ReactNode {
   if (path === "#/draft") return <Draft key={code} code={code} />;
   if (path === "#/pay") return <Pay key={code} code={code} />;
   if (path === "#/verify") return <Verify key={sample} sample={sample} />;
+  if (path === "#/docs") return <Docs />;
   return <NotFound />;
 }
 
@@ -51,7 +55,8 @@ export default function App() {
   const [address = "", query = ""] = hash.split("?");
   // "#/..." is a page. Any other "#..." is a part of the front page.
   const path = address.startsWith("#/") ? address : home;
-  const part = address.startsWith("#/") ? "" : address.slice(1);
+  const params = new URLSearchParams(query);
+  const part = address.startsWith("#/") ? (params.get("to") ?? "") : address.slice(1);
   const still = useStill();
 
   const mounted = useRef(false);
@@ -93,7 +98,7 @@ export default function App() {
         </header>
         <motion.main key={path} ref={focusPage} tabIndex={-1} initial={path === home ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
           <ErrorPage>
-            <Suspense fallback={<p className="status loading">Loading…</p>}>{pageFor(path, new URLSearchParams(query))}</Suspense>
+            <Suspense fallback={<p className="status loading">Loading…</p>}>{pageFor(path, params)}</Suspense>
           </ErrorPage>
         </motion.main>
         <footer>
@@ -112,10 +117,10 @@ export default function App() {
           </p>
           <p>
             <a href="#limits">Limits</a>
-            <a href="#/verify">Check a receipt</a>
+            <a href="#/docs">Docs</a>
             <a href={source}>Read the source</a>
           </p>
-          <p className="legal">Runs on BNB Chain mainnet with real funds. Not audited. Logos belong to their owners, who do not endorse this project</p>
+          <p className="legal">Runs on BNB Chain mainnet with real funds. Not audited. Logos belong to their owners, who do not endorse this project.</p>
         </footer>
       </MotionConfig>
     </WalletContext.Provider>

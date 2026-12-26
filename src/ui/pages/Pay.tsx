@@ -39,7 +39,7 @@ function Damaged() {
       head={
         <>
           <h1>Pay an invoice</h1>
-          <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay</p>
+          <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay.</p>
         </>
       }
       ink={null}
@@ -54,7 +54,12 @@ function Damaged() {
       }
       card={() => <PublicRecord paid={false} />}
     >
-      <a href="#/request">Write an invoice of your own</a>
+      <div className="go">
+        <a className="btn" href="#how">
+          See how paying works
+        </a>
+        <a href="#/request">Write an invoice</a>
+      </div>
     </Workbench>
   );
 }

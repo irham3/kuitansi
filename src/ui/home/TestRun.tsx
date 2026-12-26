@@ -16,17 +16,17 @@ const run = [
 ] as const;
 
 const honest = [
-  ["No mainnet payment yet", "0xbow's own relayer has not sent one of ours"],
-  ["Approval is simulated in the test", "On mainnet it usually takes under an hour, and can take 7 days"],
-  ["Not audited", "Use small amounts"],
+  ["No mainnet payment yet", "0xbow's own relayer has not sent one of ours."],
+  ["Approval is simulated in the test", "On mainnet it usually takes under an hour, and can take 7 days."],
+  ["Not audited", "Use small amounts."],
 ] as const;
 
-export function TestRun({ source }: { source: string }) {
+export function TestRun() {
   return (
     <section className="run">
       <div className="run-say">
         <h2>The whole flow passes on a copy of BNB Chain</h2>
-        <p>Real pool contracts, real proofs and real fee quotes, on a local copy of mainnet. These lines come from our test run</p>
+        <p>Real pool contracts, real proofs and real fee quotes, on a local copy of mainnet. These lines are from our test run.</p>
         <dl>
           {honest.map(([what, note]) => (
             <div key={what}>
@@ -39,7 +39,7 @@ export function TestRun({ source }: { source: string }) {
           <a className="btn light" href="#/request">
             Write an invoice
           </a>
-          <a href={source}>Read the source</a>
+          <a href="#/docs">Read the docs</a>
         </div>
       </div>
       <div className="log">

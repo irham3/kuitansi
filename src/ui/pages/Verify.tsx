@@ -128,7 +128,7 @@ export default function Verify({ sample }: { sample: string | null }) {
       head={
         <>
           <h1>Check a receipt</h1>
-          <p>No wallet and no account. The maths runs on your device and one value is read from BNB Chain</p>
+          <p>No wallet and no account. The maths runs on your device and one value is read from BNB Chain.</p>
         </>
       }
       ink={ink}

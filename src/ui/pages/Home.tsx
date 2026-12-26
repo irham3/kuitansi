@@ -6,7 +6,6 @@ import { Limits } from "../home/Limits";
 import { PayFlow } from "../home/PayFlow";
 import { ReceiptCheck } from "../home/ReceiptCheck";
 import { TestRun } from "../home/TestRun";
-import { source } from "../links";
 
 export default function Home() {
   const [invoice, setInvoice] = useState<InvoiceText>(exampleInvoice);
@@ -17,7 +16,7 @@ export default function Home() {
       <Copies invoice={invoice} />
       <ReceiptCheck />
       <Limits />
-      <TestRun source={source} />
+      <TestRun />
     </>
   );
 }
