@@ -11,7 +11,7 @@
 
 Private invoices on BNB Chain: get paid without showing your wallet, and prove one payment without showing the rest.
 
-**Live:** https://kuitansi-theta.vercel.app (BNB Chain mainnet, real funds, not audited) · **Demo video:** recorded, not uploaded yet.
+**Live:** https://kuitansi-app.pages.dev (BNB Chain mainnet, real funds, not audited) · **Demo video:** recorded, not uploaded yet.
 
 <table>
   <tr>
@@ -30,9 +30,9 @@ Send someone your BNB address and they can read every coin you hold and everyone
 
 ## Try it without a wallet
 
-1. On the [home page](https://kuitansi-theta.vercel.app), press Pay the example. The slip under the invoice shows what everyone else can read. Then switch between Your client, You and Your accountant.
-2. [Check a sample receipt](https://kuitansi-theta.vercel.app/#/verify?sample=real). The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it.
-3. [Try a forged one](https://kuitansi-theta.vercel.app/#/verify?sample=forged), with the amount raised a hundred times. The amount check fails.
+1. On the [home page](https://kuitansi-app.pages.dev), press Pay the example. The slip under the invoice shows what everyone else can read. Then switch between Your client, You and Your accountant.
+2. [Check a sample receipt](https://kuitansi-app.pages.dev/#/verify?sample=real). The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it.
+3. [Try a forged one](https://kuitansi-app.pages.dev/#/verify?sample=forged), with the amount raised a hundred times. The amount check fails.
 
 ![The receipt page after a forged sample: the two numbers differ, so the stamp says Not proven](docs/check.jpg)
 
