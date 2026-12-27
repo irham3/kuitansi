@@ -8,16 +8,18 @@
 | Invoice secrets | Browser local storage, unencrypted |
 | Record of deposit tags already used | Browser local storage |
 | Saved payment receipts | Browser local storage |
+| Invoice links you made, with names, jobs and amounts | Browser local storage |
 | Account backup | A file sealed with your passphrase |
 
 ## Who can learn what
 
 | Who | Can learn | How the design reduces it |
 | --- | --- | --- |
-| Anyone reading the chain | Deposits, withdrawals, and that transfers happen | Payments move inside the pool through a relayer, with no amount or parties on chain |
+| Anyone reading the chain | Deposits, withdrawals, deposits taken back, and that transfers happen | Payments move inside the pool through a relayer, with no amount or parties on chain |
 | The person paying you | Your invoice name and amount | The invoice holds a one-time code and no wallet address |
 | Two payees who compare receipts | That one deposit paid them both | The app prefers an unused deposit and warns before reusing one |
 | A receipt reader | The one payment in the file | The file carries one note, with no balance or history |
+| Someone using your browser | Every invoice you made there and, with your wallet, your balance | Not reduced by this app. Use your own browser profile |
 | The ASP (0xbow) | Deposits it screens, and your IP address | Not reduced by this app |
 | The relayer (0xbow) | The transaction it submits, and your IP address | Not reduced by this app |
 | The RPC provider | Your IP address and what you read, including which note a receipt check looks up | Set `VITE_RPC_URL` to a node you trust |

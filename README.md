@@ -19,7 +19,9 @@ Private invoices on BNB Chain: get paid without showing your wallet, and prove o
 2. **[Check a sample receipt](https://kuitansi-app.pages.dev/#/verify?sample=real), no wallet needed.** The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it. [The forged one](https://kuitansi-app.pages.dev/#/verify?sample=forged) has its amount raised a hundred times and fails the maths.
 3. **[Get paid for real](https://kuitansi-app.pages.dev/#/request).** Connect a BNB Chain wallet and register it once. The app adds the network if your wallet lacks it, and tells you if you need BNB for the fee. Then send the final link.
 
-Paying needs a deposit of at least 0.02 BNB in the pool, and approval can take up to 7 days. The [docs](https://kuitansi-app.pages.dev/#/docs) cover each step, fees and backups.
+Paying needs a deposit of at least 0.02 BNB in the pool, and approval can take up to 7 days. The [docs](https://kuitansi-app.pages.dev/#/docs) cover each step, fees and backups. An invoice link can be paid for 7 days, then you make a new one.
+
+To find your invoices and balance again, open [Account](https://kuitansi-app.pages.dev/#/account) and connect the same wallet. A deposit that is still waiting can be taken back there.
 
 > The site runs on BNB Chain mainnet with real funds. The code is not audited, and nobody has made a mainnet payment with it yet.
 
@@ -105,20 +107,21 @@ No mainnet transaction has been sent from this code yet, so there are no transac
 ## Known issues
 
 - **A withdrawal is a little smaller than the note.** The relayer adds its fee on top of the amount, so the app withdraws the note minus the quoted fee and a 20% margin. The unused part of the margin stays in the pool as a small note.
+- **An invoice link runs out after 7 days.** The SDK sets this limit and the app shows the date. A deposit does not run out, so a new link can be paid from it.
 - **Relayer quotes last 60 seconds.** When a quote is close to expiry the app makes a new one, and it asks again if the fee went up by more than 20%.
 
 ## Hackathon requirements
 
 | Requirement or judging line | Where it is met | State |
 | --- | --- | --- |
-| Use the v2 TypeScript SDK for a core operation | Deposit and transfer in [`Pay.tsx`](src/ui/pages/Pay.tsx), withdrawal in [`Request.tsx`](src/ui/pages/Request.tsx), session in [`session.ts`](src/pool/session.ts) | Met |
+| Use the v2 TypeScript SDK for a core operation | Deposit in [`Deposit.tsx`](src/ui/Deposit.tsx), transfer in [`Pay.tsx`](src/ui/pages/Pay.tsx), withdrawal and refund in [`Funds.tsx`](src/ui/Funds.tsx), session in [`session.ts`](src/pool/session.ts) | Met |
 | Demonstrate the private flow on BNB Chain | [`e2e/fork.ts`](e2e/fork.ts) runs it on a fork of BNB mainnet | **Not yet on mainnet** |
 | Public repo with setup and working demo | This repo, [Use it](#use-it), [Contributing](#contributing) | Met |
 | Contract addresses | [Contracts](#contracts). We deploy none | Met |
 | Video up to 3 minutes | Recorded (1:28) | **Not uploaded yet** |
 | Write-up: user problem, SDK features, what stays private | [docs/submission.md](docs/submission.md) | Met |
 | Real-world usefulness (30%) | [The problem](#the-problem): invoices for freelancers and small studios | |
-| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, selective-disclosure receipts, sealed account backup | All run on the fork. Fee limits are in [known issues](#known-issues) |
+| Use of v2 features (25%) | Keystore, shielded notes, payment requests, private and relayed transfer, withdrawal, taking back an unapproved deposit, selective-disclosure receipts, sealed account backup | All run on the fork. Fee limits are in [known issues](#known-issues) |
 | User experience (20%) | Payment link, one button per step, receipt check without a wallet | |
 | Privacy design (15%) | [What someone watching learns](#what-someone-watching-learns), [THREAT-MODEL.md](THREAT-MODEL.md), the reuse warning in [`lineage.ts`](src/core/lineage.ts) | |
 | Technical execution (10%) | Unit tests in [`test/`](test), the end-to-end fork run, CI | |
@@ -160,7 +163,7 @@ The local app also talks to BNB Chain mainnet with real funds. Optional settings
 npm run lint && npm test && npm run build
 ```
 
-`npm run e2e` runs the whole flow on a local fork of BNB Chain with no money: register two wallets, deposit, approve, pay one invoice from the wallet and one through the relayer, verify the receipts, reject a forged one, restore a sealed backup on a new device and withdraw through the relayer. It needs [Foundry](https://getfoundry.sh) (`anvil`) and takes about two minutes. `FORK_URL` picks the upstream RPC. `KEEP_DIR=/some/folder npm run e2e` leaves the fork running and writes `dev.env`, so you can click through the app against it.
+`npm run e2e` runs the whole flow on a local fork of BNB Chain with no money: register two wallets, deposit, approve, pay one invoice from the wallet and one through the relayer, verify the receipts, reject a forged one, restore a sealed backup on a new device, take back a deposit that was never approved and withdraw through the relayer. It needs [Foundry](https://getfoundry.sh) (`anvil`) and takes about two minutes. `FORK_URL` picks the upstream RPC. `KEEP_DIR=/some/folder npm run e2e` leaves the fork running and writes `dev.env`, so you can click through the app against it.
 
 ## Built with
 

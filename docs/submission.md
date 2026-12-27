@@ -15,12 +15,13 @@ Kuitansi is for freelancers and small studios who are paid in BNB. The payee sen
 | Feature | Where | What it does here |
 | --- | --- | --- |
 | Keystore registration | [`Connect.tsx`](../src/ui/Connect.tsx) | Lets a wallet receive notes |
-| Deposit | [`Pay.tsx`](../src/ui/pages/Pay.tsx) | The client funds the pool in public |
+| Deposit | [`Deposit.tsx`](../src/ui/Deposit.tsx) | The client funds the pool in public |
 | Payment request | [`Request.tsx`](../src/ui/pages/Request.tsx) | The invoice: an amount and a one-time code, no address |
 | Private transfer | [`Pay.tsx`](../src/ui/pages/Pay.tsx) | Fulfils the payment request, through the relayer or from the wallet |
-| Withdrawal | [`Request.tsx`](../src/ui/pages/Request.tsx) | Relayed, to an address the payee picks |
+| Withdrawal | [`Funds.tsx`](../src/ui/Funds.tsx) | Relayed, to an address the payee picks |
+| Taking back a deposit | [`Funds.tsx`](../src/ui/Funds.tsx) | Returns a waiting or refused deposit to the wallet that made it, in public |
 | Receipts | [`receipt.ts`](../src/core/receipt.ts) | Follows the documented v2 receipt, with a payer's version for payment requests |
-| Sealed account backup | [`Request.tsx`](../src/ui/pages/Request.tsx) | Moves invoice secrets to another device |
+| Sealed account backup | [`Backup.tsx`](../src/ui/Backup.tsx) | Moves invoice secrets to another device |
 
 The app also reads the `label` that v2 notes carry, and warns a payer before two payees could link them ([`lineage.ts`](../src/core/lineage.ts)).
 
