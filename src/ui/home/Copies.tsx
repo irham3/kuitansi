@@ -11,10 +11,10 @@ import { useStill } from "../smooth";
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const readers = [
-  ["Your client", "Reads your name, the job and the amount. A one-time code stands in for your wallet."],
-  ["You", "See the payment arrive in the pool. The client's wallet is not on your copy."],
-  ["Your accountant", "Gets a receipt for this one payment. Your balance and other clients are not in the file."],
-  ["Everyone else", "Finds a transaction sent by a relayer, with no client, no payee and no amount."],
+  ["Your client", "Sees a one-time code where your wallet would be."],
+  ["You", "See the money arrive, not the wallet it came from."],
+  ["Your accountant", "Gets proof of this payment and nothing about the others."],
+  ["Everyone else", "Finds a transaction with no names and no amount."],
 ] as const;
 
 /** At a whole number a copy is held up. Halfway between two, it lies on the pile. */
@@ -93,7 +93,7 @@ export function Copies({ invoice }: { invoice: InvoiceText }) {
           place.current = scroll.at;
           show();
         },
-        scrollTrigger: { trigger: part.current, pin: ".pin", start: "top top", end: "+=320%", scrub: still ? true : 0.4 },
+        scrollTrigger: { trigger: part.current, pin: ".pin", start: "top top", end: "+=240%", scrub: still ? true : 0.4 },
       });
       story.to(scroll, { at: 1, duration: 0.4 }).to({}, { duration: 0.8 });
       for (const at of [2, 3, 4]) story.to(scroll, { at, duration: 1.1 }).to({}, { duration: 0.8 });

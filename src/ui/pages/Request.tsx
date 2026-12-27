@@ -12,6 +12,7 @@ import { ends } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { day } from "../format";
 import { keepInvoice, payLink } from "../invoiceBook";
+import { forgetStarted, startedInvoice } from "../startedInvoice";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import { useWallet, type Connected } from "../wallet";
@@ -29,7 +30,7 @@ const sent = { text: "READY" };
 
 /** Continues a draft that was written without a wallet. */
 function startFrom(code: string): typeof blank {
-  if (!code) return blank;
+  if (!code) return { ...blank, ...startedInvoice() };
   try {
     const { from, memo, amount } = decodeDraft(code);
     return { from, job: memo, amount };
@@ -56,6 +57,7 @@ export default function Request({ code }: { code: string }) {
       const request = await wallet.session.generatePaymentRequest({ amount: toHex(amount), tokenId: BNB.native });
       const code = encodeInvoice({ v: 1, from: draft.from, memo: draft.job, request: serializePaymentRequest(request) });
       keepInvoice(wallet.address, request.paymentId, code);
+      forgetStarted();
       setMade({ link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });
     });
 

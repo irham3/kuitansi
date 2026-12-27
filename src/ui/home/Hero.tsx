@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { encodeDraft } from "../../core/invoice";
 import { PlainRecord, PublicRecord } from "../desk/Card";
 import { Desk, type Ink } from "../desk/Desk";
-import { exampleCode, exampleInvoice, type InvoiceText } from "../desk/example";
+import { exampleCode, type InvoiceText } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { Say } from "../Say";
 import { Choice } from "../Choice";
@@ -10,14 +9,13 @@ import { useStill } from "../smooth";
 
 type Way = "kuitansi" | "plain";
 
-export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change: Partial<InvoiceText>) => void }) {
+export function Hero({ invoice, typed, write }: { invoice: InvoiceText; /** True once the visitor wrote on the pad. */ typed: boolean; write: (change: Partial<InvoiceText>) => void }) {
   const [way, setWay] = useState<Way>("kuitansi");
   const [ink, setInk] = useState<Ink | null>(null);
   const timer = useRef(0);
   const still = useStill();
   const plain = way === "plain";
   const amount = invoice.amount || "0";
-  const own = invoice !== exampleInvoice && encodeDraft({ from: invoice.from, memo: invoice.job, amount: invoice.amount });
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
@@ -44,7 +42,7 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
       }
       foot={() => (
         <div className="sheet-foot">
-          <small>An example. Type over it and your words go with you.</small>
+          <small>An example. Type yours over it.</small>
         </div>
       )}
       card={(landed) => (landed && plain ? <PlainRecord amount={amount} /> : <PublicRecord paid={landed} />)}
@@ -52,8 +50,16 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
       <div className="say">
         <h1>Get paid in BNB without showing your wallet</h1>
         <p className="lead">
-          Send your client an invoice link. They pay through Privacy Pools v2 and never get your address, and you still get a receipt you can prove.
+          Send an invoice link. Your client pays through a private pool, and you get a receipt that proves it.
         </p>
+        <div className="start">
+          <a className="btn" href="#/request">
+            {typed ? "Continue your invoice" : "Write your invoice"}
+          </a>
+          <a className="btn soft" href="#/pay">
+            Pay an invoice
+          </a>
+        </div>
         <Choice<Way>
           legend="How does your client pay?"
           value={way}
@@ -67,19 +73,6 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
           <strong>
             <Say text={plain ? "Your client can look up your wallet" : "Your wallet stays private"} />
           </strong>
-          <p>
-            {plain
-              ? "The address on the invoice shows them your balance and who else pays you."
-              : `Your client reads your name, the job and ${amount} BNB. The public record of the payment has none of it.`}
-          </p>
-        </div>
-        <div className="make">
-          <a className="btn" href={own ? `#/request?i=${own}` : "#/request"}>
-            {own ? "Continue with this invoice" : "Write your invoice"}
-          </a>
-          <p>
-            Were you sent one? <a href="#/pay">Pay an invoice</a> or <a href="#/verify">check a receipt</a>.
-          </p>
         </div>
       </div>
     </Desk>

@@ -9,9 +9,9 @@ import { Say } from "../Say";
 function stepsFor(funded: boolean) {
   return [
     ["Connect a wallet", "Your client's own wallet", true],
-    ["Put BNB in the pool", funded ? "Done earlier. This deposit is public" : "The deposit is public, so make it larger than the invoice", funded],
+    ["Put BNB in the pool", funded ? "Done earlier" : "In public, so more than the invoice", funded],
     ["Wait for approval", funded ? "Approved by 0xbow" : "Usually under an hour, up to 7 days", funded],
-    ["Pay privately", funded ? "Proved on your client's device, sent by the relayer" : "Opens after approval", funded],
+    ["Pay privately", funded ? "Sent by a relayer, not their wallet" : "Opens after approval", funded],
   ] as const;
 }
 
@@ -23,7 +23,7 @@ export function PayFlow({ invoice }: { invoice: InvoiceText }) {
       <div className="intro">
         <h2>Your client opens a link and pays from a shared pool</h2>
         <p>
-          The pool is <img src="/brand/partners/privacypools-logo.svg" alt="" width="22" height="22" /> Privacy Pools v2 by 0xbow. Kuitansi writes the invoice, prepares the payment and finds it on your side.
+          The pool is <img src="/brand/partners/privacypools-logo.svg" alt="" width="22" height="22" /> Privacy Pools v2 by 0xbow.
         </p>
       </div>
       <div className="stage">
@@ -82,7 +82,7 @@ export function PayFlow({ invoice }: { invoice: InvoiceText }) {
             </div>
             <div className={funded ? "fold open" : "fold"} onTransitionEnd={(e) => e.propertyName === "grid-template-rows" && ScrollTrigger.refresh()}>
               <div>
-                <p>Withdraw it to any address you like. The relayer pays the network fee and takes it from the payment. You see its fee before anything is sent. Withdrawals are public.</p>
+                <p>Withdraw it to any address. You see the fee first.</p>
               </div>
             </div>
             <a className="btn soft" href="#/account">

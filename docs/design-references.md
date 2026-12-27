@@ -18,7 +18,7 @@ Opened in a browser on 2026-12-26 at 1280x800, first screen only. We take princi
 - The form is the paper. The pad, card, stamp and paper pile are Blender renders. The pad and card pictures are cut in nine, so they fit any size, and the text on them is page text. Plain colours stand in if a picture fails.
 - The stamp presses only when something happened: an example payment, a finished payment, a link that is ready, or the result of a receipt check.
 - The dark card is always what the public chain knows.
-- Sample receipt numbers are recomputed in the page. The log is the output of `npm run e2e` from 24 December 2026. Other names, wallets and amounts are examples.
+- Sample receipt numbers are recomputed in the page. Other names, wallets and amounts are examples.
 
 ## The bookkeeper's desk, replaced on 2026-12-26
 
