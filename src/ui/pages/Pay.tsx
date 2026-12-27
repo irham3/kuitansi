@@ -124,6 +124,7 @@ function paidRows(route: Route): CardRow[] {
 const paidInk = { text: "PAID" };
 
 const receiptKeyOf = (address: string, invoice: OpenInvoice) => `kuitansi-paid-${address.toLowerCase()}-${invoice.request}`;
+const triesKeyOf = (address: string, invoice: OpenInvoice) => `kuitansi-paying-${address.toLowerCase()}-${invoice.request}`;
 const routeSchema = z.enum(["relayer", "wallet", "unknown"]);
 const routeKeyOf = (receiptKey: string) => receiptKey.replace("kuitansi-paid-", "kuitansi-route-");
 const routeOf = (receiptKey: string): Route => recall(routeKeyOf(receiptKey), routeSchema) ?? "unknown";
@@ -135,7 +136,8 @@ function paidHere(invoice: OpenInvoice): Route | null {
 
 /** Whether another wallet on this browser paid the invoice, or tried to and nobody saw the outcome. */
 function byOther(invoice: OpenInvoice, address: string): "paid" | "tried" | null {
-  const others = Object.keys(localStorage).filter((key) => key.endsWith(`-${invoice.request}`) && !key.includes(address.toLowerCase()));
+  const mine = [receiptKeyOf(address, invoice), triesKeyOf(address, invoice)];
+  const others = Object.keys(localStorage).filter((key) => key.endsWith(`-${invoice.request}`) && !mine.includes(key));
   if (others.some((key) => key.startsWith("kuitansi-paid-"))) return "paid";
   return others.some((key) => key.startsWith("kuitansi-paying-") && localStorage.getItem(key) !== "[]") ? "tried" : null;
 }
@@ -216,7 +218,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const receiptKey = receiptKeyOf(wallet.address, invoice);
   const [receipt, setReceipt] = useState<Receipt | null>(() => recall(receiptKey, receiptSchema));
   // Every payment that was sent and whose outcome this browser never saw.
-  const triesKey = receiptKey.replace("kuitansi-paid-", "kuitansi-paying-");
+  const triesKey = triesKeyOf(wallet.address, invoice);
   const tries = () => recall(triesKey, triesSchema) ?? [];
   const [waiting, setWaiting] = useState(() => receipt === null && tries().length > 0);
   const [lapsed, setLapsed] = useState(false);
