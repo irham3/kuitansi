@@ -21,6 +21,9 @@ export default function Draft({ code }: { code: string }) {
       <section className="broken">
         <h1>This link is damaged</h1>
         <p>Ask for the invoice again. The end of the link may be missing.</p>
+        <a className="btn" href="#/request">
+          Write an invoice
+        </a>
       </section>
     );
   return (

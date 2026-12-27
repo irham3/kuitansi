@@ -144,6 +144,15 @@ await restored.session.importAccountSealed(backup, "correct horse battery");
 const recovered = await activeNotes();
 must(recovered.length === 2, "sealed backup brings both payments back");
 
+step("taking back a deposit that was never approved");
+await payer.session.deposit({ tokenId: BNB.native, value: toHex(BNB.minDeposit) });
+await payer.session.discoverNotes();
+const waiting = (await payer.session.exportAccount()).notes.find((n) => n.status === "PENDING")!;
+const poorer = await client.getBalance({ address: payer.account.address });
+await payer.session.rageQuit({ commitment: waiting.commitment });
+const returned = (await client.getBalance({ address: payer.account.address })) - poorer;
+must(returned > (BNB.minDeposit * 9n) / 10n, "an unapproved deposit went back to its owner");
+
 step("proving the withdrawal, sent by the relayer");
 const destination = privateKeyToAccount(generatePrivateKey()).address;
 const leaving = recovered.find((n) => BigInt(n.value) === parseEther("0.005"))!;

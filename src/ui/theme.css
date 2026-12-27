@@ -57,6 +57,8 @@ code, pre, .mono, .digits, .log { font-family: var(--mono); }
 .brand { display: flex; align-items: center; gap: 9px; min-height: 44px; font-weight: 700; font-size: 21px; letter-spacing: -0.03em; text-decoration: none; }
 .top nav { display: flex; gap: 24px; margin-right: auto; font-size: 16px; }
 .top nav a { display: flex; align-items: center; min-height: 44px; text-decoration: none; white-space: nowrap; color: var(--soft); }
+.mine-link { display: flex; align-items: center; min-height: 44px; white-space: nowrap; font-weight: 600; text-decoration: none; }
+.mine-link:hover, .mine-link[aria-current] { text-decoration: underline; }
 .top nav a:hover, .top nav a[aria-current] { color: var(--ink); text-decoration: underline; }
 .code { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -16px; }
 .code svg { width: 22px; height: 22px; }
@@ -97,6 +99,7 @@ code, pre, .mono, .digits, .log { font-family: var(--mono); }
 .sheet-head span { font-size: 14.5px; color: var(--soft); text-align: end; }
 .row { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; min-height: 48px; }
 .row > span, .amount > span:first-child { color: var(--soft); font-size: 15px; }
+.amount.own strong, .amount.own b { color: var(--ink); }
 .sheet input { width: 100%; min-width: 0; margin-left: -6px; padding: 4px 6px; border: 0; border-radius: 4px; background: none; color: var(--blue); font-weight: 600; font-size: 19px; letter-spacing: -0.01em; text-overflow: ellipsis; transition: background 0.15s; }
 .sheet input::placeholder { color: #5a626b; font-weight: 400; opacity: 1; }
 .sheet input:hover { background: #e6e9ef; }
@@ -386,9 +389,17 @@ code.link { align-self: stretch; padding: 13px 14px; border-radius: 7px; backgro
   .work { padding-top: 16px; gap: 18px; font-size: 15px; }
   .work-desk { min-height: 0; padding: 68px 18px 12px; }
 }
+@media (max-width: 960px) {
+  .top { gap: 18px; }
+  .top nav { gap: 16px; font-size: 15px; }
+  .top .code, .top nav a[href="#copies"] { display: none; }
+}
 @media (max-width: 760px) {
   .top nav { display: none; }
-  .code { margin-left: auto; }
+  .top { gap: 14px; }
+  .top .code { display: none; }
+  .mine-link { margin-left: auto; }
+  .top .btn { padding-inline: 14px; }
   .hero, .work-desk { display: flex; flex-direction: column; align-items: stretch; gap: 26px; }
   .hero { padding: 76px var(--pad) 124px; }
   .say { padding: 6px 0 0; }

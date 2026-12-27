@@ -4,6 +4,8 @@ const known: [RegExp, string][] = [
   [new RegExp(WRONG_NETWORK), WRONG_NETWORK],
   [/user (rejected|denied)|request rejected|rejected the request/i, "You declined it in your wallet. Nothing was sent."],
   [/insufficient funds|exceeds the balance/i, "This wallet does not hold enough BNB for the amount and the network fee. Add BNB, then try again."],
+  [/does not match the target chain|chain mismatch/i, WRONG_NETWORK],
+  [/at-rest decryption failed/i, "The passphrase does not open this backup. Check it and try again."],
   [/request already pending|already processing/i, "Your wallet has a request open. Answer it there first."],
   [/failed to fetch|http request failed|network ?error|load failed/i, "The network did not answer. Check your connection and try again."],
 ];

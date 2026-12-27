@@ -7,8 +7,9 @@ import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import { source } from "./links";
 import { scrollToPart, useStill } from "./smooth";
-import { WalletContext, type Connected } from "./wallet";
+import { onOtherAccount, WalletContext, type Connected } from "./wallet";
 
+const Account = lazy(() => import("./pages/Account"));
 const Request = lazy(() => import("./pages/Request"));
 const Draft = lazy(() => import("./pages/Draft"));
 const Pay = lazy(() => import("./pages/Pay"));
@@ -30,6 +31,7 @@ const nav = [
 
 const titles: Record<string, string> = {
   [home]: "Kuitansi: private invoices and receipts on BNB Chain",
+  "#/account": "Your invoices and balance | Kuitansi",
   "#/request": "Get paid | Kuitansi",
   "#/draft": "A draft invoice | Kuitansi",
   "#/pay": "Pay an invoice | Kuitansi",
@@ -42,6 +44,7 @@ function pageFor(path: string, params: URLSearchParams): ReactNode {
   const sample = params.get("sample");
   if (path === home) return <Home />;
   if (path === "#/request") return <Request key={code} code={code} />;
+  if (path === "#/account") return <Account />;
   if (path === "#/draft") return <Draft key={code} code={code} />;
   if (path === "#/pay") return <Pay key={code} code={code} />;
   if (path === "#/verify") return <Verify key={sample} sample={sample} />;
@@ -58,6 +61,9 @@ export default function App() {
   const params = new URLSearchParams(query);
   const part = address.startsWith("#/") ? (params.get("to") ?? "") : address.slice(1);
   const still = useStill();
+
+  const connected = wallet?.address;
+  useEffect(() => (connected ? onOtherAccount(connected, () => setWallet(null)) : undefined), [connected]);
 
   const mounted = useRef(false);
   // After a route change, move focus to the new page so it is announced.
@@ -89,6 +95,9 @@ export default function App() {
               </a>
             ))}
           </nav>
+          <a className="mine-link" href="#/account" aria-current={path === "#/account" ? "page" : undefined}>
+            Account
+          </a>
           <a className="code" href={source} aria-label="Source code on GitHub">
             <GithubLogo weight="fill" />
           </a>

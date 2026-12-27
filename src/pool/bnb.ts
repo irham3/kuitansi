@@ -12,6 +12,8 @@ export const BNB = {
   },
   aspUrl: "https://api-v2.0xbow.io",
   relayerUrl: "https://relayer-v2-prod-149184580131.us-east1.run.app",
+  // From the relayer's own /v1/details/evm/56 on 27 December 2026. Used only while it does not answer.
+  relayer: { address: "0x9e2f1B234953F46c6091636290E9035618EA3C07", processorAddress: "0x01a8Fa4dbb60187aD8d3c3d08E7Fb8C14198A461" },
   explorer: "https://bscscan.com",
   native: "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
   minDeposit: 20_000_000_000_000_000n, // 0.02 BNB

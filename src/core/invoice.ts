@@ -15,6 +15,9 @@ const draftSchema = z.object({
 export type Invoice = z.infer<typeof invoiceSchema>;
 export type Draft = z.infer<typeof draftSchema>;
 
+/** The pool software stops looking for a payment soon after this moment, so a late one could be lost. */
+export const isExpired = ({ expiresAt }: { expiresAt?: string }, now = Date.now()): boolean => expiresAt !== undefined && BigInt(expiresAt) <= BigInt(now);
+
 function pack(content: Invoice | Draft): string {
   const bytes = new TextEncoder().encode(JSON.stringify(content));
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");

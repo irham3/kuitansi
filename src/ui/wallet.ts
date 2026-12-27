@@ -18,6 +18,8 @@ export interface Connected {
   registered: boolean;
   /** BNB outside the pool. Null when the chain did not say. */
   gas: bigint | null;
+  /** False when the relayer did not answer on connecting. */
+  relayer: boolean;
 }
 
 /** Moves the wallet to BNB Chain, and adds the network first if the wallet does not know it. */
@@ -56,11 +58,21 @@ export async function connect(): Promise<Connected> {
   const client = await walletClient();
   const address = client.account.address;
   // The SDK and its proving code are large; they load when a wallet connects.
-  const { fetchRelayer, openSession } = await import("../pool/session");
-  const session = await openSession(client, address, endpoints, { relayers: [await fetchRelayer()] });
+  const { absentRelayer, fetchRelayer, openSession } = await import("../pool/session");
+  const relayer = await fetchRelayer().catch(() => null);
+  const session = await openSession(client, address, endpoints, { relayers: [relayer ?? absentRelayer] });
   const chain = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
   const [registered, gas] = await Promise.all([session.isKeystoreRegistered(), chain.getBalance({ address }).catch(() => null)]);
-  return { address, session, registered, gas };
+  return { address, session, registered, gas, relayer: relayer !== null };
+}
+
+/** The pool keys belong to one address, so another account in the wallet needs a new session. */
+export function onOtherAccount(address: string, leave: () => void): () => void {
+  const changed = (accounts: readonly string[]) => {
+    if (accounts[0]?.toLowerCase() !== address.toLowerCase()) leave();
+  };
+  window.ethereum?.on("accountsChanged", changed);
+  return () => window.ethereum?.removeListener("accountsChanged", changed);
 }
 
 export const WalletContext = createContext<{ wallet: Connected | null; setWallet: (wallet: Connected) => void }>({
