@@ -25,7 +25,8 @@ async function check(receiptText: string, invoiceLink: string) {
   }
   const hasher = await PoseidonHashService.create();
   const client = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
-  const billed = invoiceLink ? (parsePaymentRequest(decodeInvoice(invoiceLink).request) as PaymentRequest) : undefined;
+  const invoice = invoiceLink ? decodeInvoice(invoiceLink) : undefined;
+  const billed = invoice && (parsePaymentRequest(invoice.request) as PaymentRequest);
   const verdict = await verifyReceipt(
     receipt,
     {
@@ -41,7 +42,7 @@ async function check(receiptText: string, invoiceLink: string) {
     billed,
   );
   const sum = commitmentOf(receipt.note, (inputs) => hasher.hash(inputs));
-  return { receipt, verdict, sum };
+  return { receipt, verdict, sum, from: invoice?.from };
 }
 
 type Result = Awaited<ReturnType<typeof check>>;
@@ -66,7 +67,7 @@ function chainRows({ receipt, verdict, sum }: Result): CardRow[] {
   const held = verdict.checks.find((item) => item.name === "The pool holds this note on chain")?.ok;
   return [
     ["Number in the file", ends(receipt.note.commitment), "mono"],
-    ["Number its amount gives", ends(sum), "mono"],
+    ["Number worked out", ends(sum), "mono"],
     ["In the pool", held ? "Yes" : "Not confirmed", held ? undefined : "none"],
   ];
 }
@@ -94,11 +95,12 @@ function Unchecked() {
 
 const paidTo = { wallet: "Wallet named in the file", invoice: "Holder of the invoice", unproven: "Not shown" };
 
-function Checked({ result: { receipt, verdict } }: { result: Result }) {
+function Checked({ result: { receipt, verdict, from } }: { result: Result }) {
   return (
     <>
       <SheetHead title="Receipt" whose="As the file says" />
       <SheetLine label="For" note="Typed by the issuer">{receipt.payment.memo || "Not stated"}</SheetLine>
+      {from && <SheetLine label="Billed by" note="Typed on the invoice">{from}</SheetLine>}
       <SheetLine label="Paid to" plain={verdict.recipient === "unproven"}>{paidTo[verdict.recipient]}</SheetLine>
       <Amount value={formatEther(BigInt(receipt.note.value))} />
     </>
@@ -138,7 +140,11 @@ export default function Verify({ sample }: { sample: string | null }) {
     >
       <form
         className="panel"
-        action={async (form) => verify(await (form.get("receipt") as File).text(), String(form.get("invoice")))}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void (form.get("receipt") as File).text().then((text) => verify(text, String(form.get("invoice"))));
+        }}
       >
         <label>
           Receipt file

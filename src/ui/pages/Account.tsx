@@ -7,11 +7,12 @@ import { CopyLink } from "../CopyLink";
 import { Deposit } from "../Deposit";
 import { Card } from "../desk/Card";
 import { Amount, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, day, short } from "../format";
+import { bnb, clock, day, download, short } from "../format";
 import { Funds } from "../Funds";
 import { findInvoice, payLink } from "../invoiceBook";
 import { TaskStatus } from "../TaskStatus";
-import { useAccount, type PaymentRecord } from "../useAccount";
+import { useAccount, type Account as AccountData, type PaymentRecord } from "../useAccount";
+import { useTask } from "../useTask";
 import { useWallet } from "../wallet";
 import { Workbench } from "../Workbench";
 
@@ -23,7 +24,15 @@ function stateOf(request: PaymentRecord): string {
   return isExpired(request) ? `Not paid. The link ran out on ${day(request.expiresAt)}` : `Not paid yet. Payable until ${day(request.expiresAt)}`;
 }
 
-function Invoices({ address, requests }: { address: string; requests: PaymentRecord[] }) {
+function Invoices({ address, requests, paidBy }: { address: string; requests: PaymentRecord[]; paidBy?: AccountData["paidBy"] }) {
+  const task = useTask();
+  const receipt = (note: Note, job: string) =>
+    task.run("Writing the receipt", async () => {
+      const { payeeReceipt } = await import("../../pool/receipt");
+      download("kuitansi-income.json", payeeReceipt(note, job));
+      return "Receipt downloaded. Anyone can check it on the Check a receipt page.";
+    });
+
   return (
     <section className="panel">
       <h2>Your invoices</h2>
@@ -32,16 +41,24 @@ function Invoices({ address, requests }: { address: string; requests: PaymentRec
         {requests.map((request) => {
           const invoice = findInvoice(address, request.paymentId);
           const open = request.status === "OPEN" && !isExpired(request);
+          const payment = paidBy?.(request);
           return (
             <li key={request.paymentId}>
               <span className="figure">{bnb(request.amount)}</span>
               <span className="wrap">{invoice ? invoice.memo || invoice.from : "Restored from a backup"}</span>
               <span className="aside">{stateOf(request)}</span>
               {invoice && open && <CopyLink link={payLink(invoice.code)} quiet />}
+              {payment && (
+                <button type="button" className="quiet" disabled={!!task.busy} onClick={() => receipt(payment, invoice?.memo ?? "")}>
+                  Download receipt
+                </button>
+              )}
             </li>
           );
         })}
       </ul>
+      {requests.some((request) => paidBy?.(request)) && <p className="aside">A receipt proves one payment and names your wallet. Give it only to someone who may know it.</p>}
+      <TaskStatus task={task} />
       <a className="quiet" href="#/request">
         Write an invoice
       </a>
@@ -56,10 +73,6 @@ export default function Account() {
   const notes = account?.notes ?? [];
   const requests = account?.requests ?? [];
   const open = requests.filter((request) => request.status === "OPEN" && !isExpired(request)).length;
-  const jobOf = (note: Note) => {
-    const request = requests.find(({ noteAddressHashes }) => noteAddressHashes.includes(note.noteAddressHash));
-    return (request && findInvoice(wallet!.address, request.paymentId)?.memo) ?? "";
-  };
 
   return (
     <Workbench
@@ -87,13 +100,14 @@ export default function Account() {
             <section className="panel">
               <h2>In the pool</h2>
               {account && notes.length === 0 && <p className="empty">Nothing here yet. Paid invoices and your own deposits show up in this list.</p>}
-              <Funds wallet={connected} notes={notes} jobOf={jobOf} after={refresh} />
+              <Funds wallet={connected} notes={notes} after={refresh} />
               <button type="button" className="btn" onClick={refresh} disabled={!!task.busy}>
                 Check again
               </button>
+              {account?.readAt && <p className="aside">Read from BNB Chain at {clock(account.readAt)}. This page reads again every minute.</p>}
               <TaskStatus task={task} />
             </section>
-            <Invoices address={connected.address} requests={requests} />
+            <Invoices address={connected.address} requests={requests} paidBy={account?.paidBy} />
             <Deposit wallet={connected} after={refresh} />
             <SaveBackup wallet={connected} />
             <RestoreBackup wallet={connected} after={refresh} />

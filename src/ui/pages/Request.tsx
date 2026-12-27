@@ -59,12 +59,23 @@ export default function Request({ code }: { code: string }) {
       setMade({ link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });
     });
 
+  const written = draft.from.trim() !== "" && /[1-9]/.test(draft.amount);
+  const next = made
+    ? "Now send the link to your client. When they pay, the money shows up in Account."
+    : !written
+      ? "Start on the paper: your name, the job and the amount. Your wallet address will not be on it."
+      : wallet?.registered
+        ? "The invoice is ready. Create the link your client pays with."
+        : wallet
+          ? "Next, register your wallet once. Then you can create the link."
+          : "Next, connect the wallet that gets the money. Then you can create the link.";
+
   return (
     <Workbench
       head={
         <>
           <h1>Write the invoice</h1>
-          <p>Fill in the paper, then make a link. Your wallet address is on neither.</p>
+          <p aria-live="polite">{next}</p>
         </>
       }
       ink={made && sent}
@@ -93,15 +104,15 @@ export default function Request({ code }: { code: string }) {
         }}
       >
         <Connect why="Connect the wallet that gets the money. Kuitansi never asks for its secret phrase or private key.">
-          {() => <button className="btn" disabled={!!task.busy}>Create payment link</button>}
+          {() => !made && <button className="btn" disabled={!!task.busy}>Create payment link</button>}
         </Connect>
         <TaskStatus task={task} />
       </form>
 
       {!wallet && (
         <section className="panel">
-          <h2>Or send a draft first</h2>
-          <DraftLink invoice={draft} aside />
+          <h2>No wallet at hand? Send a draft</h2>
+          <DraftLink invoice={draft} />
         </section>
       )}
       {made && <PaymentLink made={made} />}

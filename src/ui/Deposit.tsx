@@ -13,12 +13,14 @@ export function Deposit({ wallet, after }: { wallet: Connected; after: () => Pro
   const task = useTask();
   const [amount, setAmount] = useState("");
 
-  const deposit = () =>
+  const deposit = (form: HTMLFormElement) =>
     task.run("Waiting for your wallet, then for BNB Chain", async () => {
       const value = parseEther(amount);
       if (value < BNB.minDeposit) throw new Error(`The pool takes ${bnb(BNB.minDeposit)} or more at a time.`);
       const { txHash } = await wallet.session.deposit({ tokenId: BNB.native, value: toHex(value) });
       setAmount("");
+      // Clears the mark that says a required field is empty.
+      form.reset();
       void after();
       return (
         <>
@@ -32,7 +34,7 @@ export function Deposit({ wallet, after }: { wallet: Connected; after: () => Pro
       className="panel"
       onSubmit={(event) => {
         event.preventDefault();
-        void deposit();
+        void deposit(event.currentTarget);
       }}
     >
       <h2>Add funds to the pool</h2>

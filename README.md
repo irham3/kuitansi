@@ -15,7 +15,7 @@ Private invoices on BNB Chain: get paid without showing your wallet, and prove o
 
 **https://kuitansi-app.pages.dev** runs in the browser. There is nothing to install and no account.
 
-1. **Make an invoice link, no wallet needed.** Write your name, the job and an amount on the pad, then press "Make this invoice link". Your client can open and read this draft, but cannot pay it yet.
+1. **Write a draft, no wallet needed.** Press "Write your invoice", fill in your name, the job and an amount, then press "Make a draft link". Your client can open and read this draft, but cannot pay it yet.
 2. **[Check a sample receipt](https://kuitansi-app.pages.dev/#/verify?sample=real), no wallet needed.** The maths passes. The last check fails, because the sample was made on a test fork and mainnet has never seen it. [The forged one](https://kuitansi-app.pages.dev/#/verify?sample=forged) has its amount raised a hundred times and fails the maths.
 3. **[Get paid for real](https://kuitansi-app.pages.dev/#/request).** Connect a BNB Chain wallet and register it once. The app adds the network if your wallet lacks it, and tells you if you need BNB for the fee. Then send the final link.
 

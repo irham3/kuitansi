@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { encodeDraft } from "../../core/invoice";
 import { PlainRecord, PublicRecord } from "../desk/Card";
 import { Desk, type Ink } from "../desk/Desk";
-import { exampleCode, type InvoiceText } from "../desk/example";
+import { exampleCode, exampleInvoice, type InvoiceText } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { Say } from "../Say";
 import { Choice } from "../Choice";
 import { useStill } from "../smooth";
-import { DraftLink } from "./DraftLink";
 
 type Way = "kuitansi" | "plain";
 
@@ -17,10 +17,7 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
   const still = useStill();
   const plain = way === "plain";
   const amount = invoice.amount || "0";
-  const pay = () => {
-    clearTimeout(timer.current);
-    setInk(ink ? null : { text: "PAID" });
-  };
+  const own = invoice !== exampleInvoice && encodeDraft({ from: invoice.from, memo: invoice.job, amount: invoice.amount });
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
@@ -45,12 +42,9 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
           <AmountInput value={invoice.amount} maxLength={6} onChange={(amount) => write({ amount })} />
         </>
       }
-      foot={(busy) => (
+      foot={() => (
         <div className="sheet-foot">
-          <button type="button" className="btn soft" onClick={pay} disabled={busy}>
-            {ink && !busy ? "Start over" : "Pay this invoice"}
-          </button>
-          <small>An example. Edit any line, nothing is sent.</small>
+          <small>An example. Type over it and your words go with you.</small>
         </div>
       )}
       card={(landed) => (landed && plain ? <PlainRecord amount={amount} /> : <PublicRecord paid={landed} />)}
@@ -79,7 +73,14 @@ export function Hero({ invoice, write }: { invoice: InvoiceText; write: (change:
               : `Your client reads your name, the job and ${amount} BNB. The public record of the payment has none of it.`}
           </p>
         </div>
-        <DraftLink invoice={invoice} />
+        <div className="make">
+          <a className="btn" href={own ? `#/request?i=${own}` : "#/request"}>
+            {own ? "Continue with this invoice" : "Write your invoice"}
+          </a>
+          <p>
+            Were you sent one? <a href="#/pay">Pay an invoice</a> or <a href="#/verify">check a receipt</a>.
+          </p>
+        </div>
       </div>
     </Desk>
   );

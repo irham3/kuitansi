@@ -169,6 +169,7 @@ code, pre, .mono, .digits, .log { font-family: var(--mono); }
 .steps b, .steps small { display: block; line-height: 1.4; }
 .steps small { font-size: 15px; color: var(--soft); }
 .inv { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.win-body > .btn { margin-top: 20px; }
 .inv b, .inv small { display: block; }
 .inv small { font-size: 15px; color: var(--soft); }
 .inv strong { font-size: 23px; letter-spacing: -0.025em; white-space: nowrap; }
@@ -176,11 +177,6 @@ code, pre, .mono, .digits, .log { font-family: var(--mono); }
 .fold.open { grid-template-rows: 1fr; visibility: visible; }
 .fold > div { min-height: 0; overflow: hidden; }
 .fold p { padding-top: 20px; }
-.fold small { font-size: 14.5px; color: var(--soft); }
-.fee { margin: 14px 0 12px; }
-.fee div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
-.fee dt { color: var(--soft); }
-.fee dd { font-weight: 650; }
 
 .copies { position: relative; background: #c9ced2; }
 .pin { position: relative; height: 100svh; min-height: 380px; overflow: clip; }
@@ -392,7 +388,7 @@ code.link { align-self: stretch; padding: 13px 14px; border-radius: 7px; backgro
 @media (max-width: 960px) {
   .top { gap: 18px; }
   .top nav { gap: 16px; font-size: 15px; }
-  .top .code, .top nav a[href="#copies"] { display: none; }
+  .top .code { display: none; }
 }
 @media (max-width: 760px) {
   .top nav { display: none; }

@@ -23,8 +23,7 @@ const subscribe = (change: () => void) => {
 };
 
 const nav = [
-  ["#how", "Paying an invoice"],
-  ["#copies", "Who reads what"],
+  ["#/pay", "Pay an invoice"],
   ["#/verify", "Check a receipt"],
   ["#/docs", "Docs"],
 ] as const;
@@ -125,7 +124,7 @@ export default function App() {
             </a>
           </p>
           <p>
-            <a href="#limits">Limits</a>
+            <a href="#/docs?to=limits">Limits</a>
             <a href="#/docs">Docs</a>
             <a href={source}>Read the source</a>
           </p>

@@ -20,7 +20,7 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
   const register = (wallet: Connected) =>
     task.run("Registering on BNB Chain", async () => {
       await wallet.session.registerKeystore();
-      setWallet({ ...wallet, registered: true });
+      setWallet((now) => (now?.session === wallet.session ? { ...now, registered: true } : now));
     });
 
   return (
@@ -47,7 +47,7 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
       ) : (
         <>
           <h2>Register this wallet once</h2>
-          <p>The pool needs it before anyone can pay you privately. Your wallet asks for two approvals. You pay only the network fee.</p>
+          <p>The pool needs this once, for paying as well as for getting paid. Your wallet asks for two approvals. You pay only the network fee.</p>
           <button type="button" className="btn" onClick={() => register(wallet)} disabled={!!task.busy}>
             Register wallet
           </button>

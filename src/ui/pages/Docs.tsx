@@ -30,8 +30,7 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
           <li>Press Create payment link and send the link to your client. They can pay it for 7 days. After that, make a new one.</li>
           <li>Download a sealed backup. The secret that collects the payment is only in your browser.</li>
           <li>
-            Open <a href="#/account">Account</a> at any time and connect the same wallet. It lists your invoices, what was paid and your balance. From there you can save a receipt or
-            withdraw.
+            Open <a href="#/account">Account</a> at any time and connect the same wallet. It lists your invoices, what was paid and your balance. From there you can save the receipt of a paid invoice, also after you withdraw. It names your wallet.
           </li>
         </ol>
         <p>Without a wallet you can still make a draft link. Your client can read a draft, but cannot pay it.</p>
@@ -44,9 +43,9 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <ol>
-          <li>Open the link and connect the wallet you pay from.</li>
-          <li>Press Find my funds in the pool. If there is no approved deposit, add one of at least 0.02 BNB.</li>
-          <li>Wait for 0xbow to approve the deposit. This usually takes under an hour and can take 7 days. You can close the page and come back with the same wallet.</li>
+          <li>Open the link, or paste it on <a href="#/pay">Pay an invoice</a>, and connect the wallet you pay from.</li>
+          <li>Kuitansi looks for your funds in the pool. If there is no approved deposit, add one of at least 0.02 BNB.</li>
+          <li>Wait for 0xbow to approve the deposit. This usually takes under an hour and can take 7 days. You can close the page and come back with the same wallet. An open page checks every minute.</li>
           <li>Prepare the payment. Your device makes the proof, then you see the relayer's fee.</li>
           <li>Press Pay privately and download the receipt.</li>
         </ol>

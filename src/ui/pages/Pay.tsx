@@ -1,10 +1,10 @@
 import { parsePaymentRequest, type Note, type PaymentRequest, type PrepareTransferResult } from "@0xbow/privacy-pools-v2-sdk";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { formatEther } from "viem";
-import { decodeInvoice, isExpired, type Invoice } from "../../core/invoice";
+import { decodeDraft, decodeInvoice, isExpired, type Invoice } from "../../core/invoice";
 import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../core/lineage";
 import { receiptSchema, type Receipt } from "../../core/receipt";
-import { isBnb } from "../../pool/bnb";
+import { BNB, isBnb } from "../../pool/bnb";
 import { payerReceipt } from "../../pool/receipt";
 import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
@@ -12,9 +12,10 @@ import { Deposit } from "../Deposit";
 import { Card, PublicRecord, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, day, download, short } from "../format";
+import { bnb, day, download } from "../format";
 import { TaskStatus } from "../TaskStatus";
 import { TxLink } from "../TxLink";
+import { useLive } from "../useLive";
 import { useTask } from "../useTask";
 import type { Connected } from "../wallet";
 import { Workbench } from "../Workbench";
@@ -32,16 +33,37 @@ export default function Pay({ code }: { code: string }) {
     }
   }, [code]);
 
-  return invoice ? <Bill invoice={invoice} /> : <Damaged />;
+  return invoice ? <Bill invoice={invoice} /> : <OpenLink broken={code !== ""} />;
 }
 
-function Damaged() {
+/** The page of a pasted link, or null when it holds no invoice. */
+function pageOf(link: string): string | null {
+  const code = link.trim().split("i=").pop() ?? "";
+  const kinds = [
+    ["pay", decodeInvoice],
+    ["draft", decodeDraft],
+  ] as const;
+  for (const [page, read] of kinds) {
+    try {
+      read(code);
+      return `#/${page}?i=${code}`;
+    } catch {
+      // Not this kind of link.
+    }
+  }
+  return null;
+}
+
+/** Where a payer starts without a link in the address, or with one that lost its end. */
+function OpenLink({ broken }: { broken: boolean }) {
+  const [link, setLink] = useState("");
+  const [refused, setRefused] = useState(false);
   return (
     <Workbench
       head={
         <>
           <h1>Pay an invoice</h1>
-          <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay.</p>
+          <p>{broken ? "This link is damaged, or part of it is missing. Copy the whole link again and paste it here." : "Paste the link you were sent. You see the invoice before you connect anything."}</p>
         </>
       }
       ink={null}
@@ -49,19 +71,32 @@ function Damaged() {
       sheet={
         <>
           <SheetHead title="Invoice" whose="No link opened" />
-          <SheetLine label="Billed by" plain>Not readable</SheetLine>
-          <SheetLine label="For" plain>Not readable</SheetLine>
-          <SheetLine label="Pay to" plain>Not readable</SheetLine>
+          <SheetLine label="Billed by" plain>Read from the link</SheetLine>
+          <SheetLine label="For" plain>Read from the link</SheetLine>
+          <SheetLine label="Pay to" plain>Read from the link</SheetLine>
         </>
       }
       card={() => <PublicRecord paid={false} />}
     >
-      <div className="go">
-        <a className="btn" href="#how">
-          See how paying works
-        </a>
-        <a href="#/request">Write an invoice</a>
-      </div>
+      <form
+        className="panel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const page = pageOf(link);
+          setRefused(!page);
+          if (page) location.hash = page;
+        }}
+      >
+        <label>
+          Invoice link
+          <input required spellCheck={false} autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} />
+        </label>
+        <button className="btn">Open the invoice</button>
+        {refused && <p className="bad" role="alert">This is not a whole Kuitansi invoice link. Copy it again from the message you got.</p>}
+      </form>
+      <p className="samples">
+        No invoice yet? <a href="#/account">Put funds in the pool first</a>, so they are approved when it comes.
+      </p>
     </Workbench>
   );
 }
@@ -81,6 +116,17 @@ function paidRows(route: Route): CardRow[] {
 }
 
 const paidInk = { text: "PAID" };
+
+const receiptKeyOf = (address: string, invoice: OpenInvoice) => `kuitansi-paid-${address.toLowerCase()}-${invoice.request}`;
+/** True when any wallet on this browser paid the invoice. */
+const paidHere = (invoice: OpenInvoice) => Object.keys(localStorage).some((key) => key.startsWith("kuitansi-paid-") && key.endsWith(`-${invoice.request}`));
+
+/** A sum to deposit: the pool's smallest, or the need rounded up to four decimals. */
+function sumToAdd(needed: bigint): bigint {
+  const unit = 10n ** 14n;
+  const rounded = ((needed + unit - 1n) / unit) * unit;
+  return rounded > BNB.minDeposit ? rounded : BNB.minDeposit;
+}
 
 function Bill({ invoice }: { invoice: OpenInvoice }) {
   const [route, setRoute] = useState<Route | null>(null);
@@ -114,7 +160,7 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
           This link ran out{invoice.payment.expiresAt && ` on ${day(invoice.payment.expiresAt)}`}. Ask {invoice.from} for a new one. Funds you already put in the pool are still yours and can pay it.
         </p>
       )}
-      <Connect why="Connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key.">
+      <Connect why={paidHere(invoice) ? "This invoice was paid from this browser. Connect the same wallet to get the receipt." : "Connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key."}>
         {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setRoute} />}
       </Connect>
     </Workbench>
@@ -141,7 +187,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const [needed, setNeeded] = useState(0n);
   const [prepared, setPrepared] = useState<PrepareTransferResult | null>(null);
   // Kept in this browser, so a reload does not lose the receipt or offer to pay again.
-  const receiptKey = `kuitansi-paid-${wallet.address.toLowerCase()}-${invoice.request}`;
+  const receiptKey = receiptKeyOf(wallet.address, invoice);
   const [receipt, setReceipt] = useState<Receipt | null>(() => {
     const saved = localStorage.getItem(receiptKey);
     return saved ? (receiptSchema.safeParse(JSON.parse(saved)).data ?? null) : null;
@@ -153,19 +199,26 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const book = (): LineageBook => JSON.parse(localStorage.getItem(bookKey) ?? "{}") as LineageBook;
   const amount = BigInt(invoice.payment.amount);
 
-  const look = () =>
-    task.run("Reading your notes", async () => {
-      await wallet.session.discoverNotes();
-      const notes = (await wallet.session.exportAccount()).notes.filter((n) => isBnb(n.tokenId));
-      setPending(notes.filter((n) => n.status === "PENDING"));
-      // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
-      const fee = await estimateFee("transfer", amount).catch(() => 0n);
-      const total = amount + withMargin(fee);
-      setNeeded(total);
-      setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, total, book()));
-      setPrepared(null);
-      setLooked(true);
-    });
+  const readNotes = async () => {
+    await wallet.session.discoverNotes();
+    const notes = (await wallet.session.exportAccount()).notes.filter((n) => isBnb(n.tokenId));
+    setPending(notes.filter((n) => n.status === "PENDING"));
+    // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
+    const fee = await estimateFee("transfer", amount).catch(() => 0n);
+    const total = amount + withMargin(fee);
+    setNeeded(total);
+    setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, total, book()));
+    setPrepared(null);
+    setLooked(true);
+  };
+  const look = () => task.run("Looking for your funds in the pool", readNotes);
+  const closed = receipt !== null || isExpired(invoice.payment);
+  const first = useEffectEvent(() => {
+    if (!closed) void look();
+  });
+  useEffect(() => first(), []);
+  // A waiting deposit turns spendable without a click.
+  useLive(readNotes, !closed && pending.length > 0 && !choice);
 
   const prepare = () =>
     wallet.session.prepareFulfillPaymentRequest({
@@ -204,6 +257,8 @@ function Counter({ wallet, invoice, onPaid }: Props) {
 
   const fee = prepared ? feeOf(prepared) : undefined;
 
+  const onTheWay = pending.some((note) => BigInt(note.value) >= needed);
+
   if (receipt) {
     return (
       <section className="panel">
@@ -220,20 +275,23 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   return (
     <>
       <section className="panel">
-        <button type="button" className="btn" onClick={look} disabled={!!task.busy}>
-          {looked ? "Check again" : "Find my funds in the pool"}
-        </button>
         {pending.length > 0 && (
           <p className="warn">
             {pending.length} {pending.length === 1 ? "deposit is" : "deposits are"} waiting for approval. The pool's compliance check usually takes under an hour and can take up
-            to 7 days. You can close this page and come back with the same wallet.
+            to 7 days. You can close this page and come back with the same wallet. While it is open, it looks again every minute.
           </p>
         )}
-        {looked && !choice && <p className="warn">No approved deposit covers this yet. With room for the relayer's fee it takes one of {bnb(needed)} or more.</p>}
+        {pending.map((note) => note.txHash && <TxLink key={note.commitment} hash={note.txHash} />)}
+        {looked && !choice && !onTheWay && <p className="warn">No approved deposit covers this yet. Add {bnb(sumToAdd(needed))} or more below. That covers the invoice and the relayer's fee, and the rest stays yours.</p>}
+        {!choice && (
+          <button type="button" className={looked ? "quiet" : "btn"} onClick={look} disabled={!!task.busy}>
+            {looked ? "Check again" : "Find my funds in the pool"}
+          </button>
+        )}
         {looked && choice && (
           <>
             <p>
-              Paying from note <code>{short(choice.note.commitment)}</code> holding {bnb(choice.note.value)}.
+              Paying from the {bnb(choice.note.value)} you have ready in the pool. What is left stays yours.
             </p>
             {choice.linkedTo.length > 0 ? (
               <p className="warn">
@@ -241,7 +299,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
                 receipts with this one and learn you paid both, even if the names match. A fresh deposit avoids this.
               </p>
             ) : (
-              <p>Nothing has been paid from this deposit on this browser.</p>
+              <p>You have not paid anyone else from it on this browser.</p>
             )}
             {!prepared && (
               <button type="button" className="btn" onClick={prove} disabled={!!task.busy}>
@@ -267,7 +325,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         )}
       </section>
 
-      {looked && <Deposit wallet={wallet} after={look} />}
+      {looked && (choice ? choice.linkedTo.length > 0 : !onTheWay) && <Deposit wallet={wallet} after={look} />}
       <TaskStatus task={task} />
     </>
   );

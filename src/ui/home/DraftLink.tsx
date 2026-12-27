@@ -6,8 +6,7 @@ import type { InvoiceText } from "../desk/example";
 const swap = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -6 }, transition: { duration: 0.18 } };
 
 /** Turns the invoice on the pad into a link that anyone can read. */
-export function DraftLink({ invoice, aside }: { invoice: InvoiceText; /** Set where another action comes first. */ aside?: true }) {
-  const look = aside ? "btn soft" : "btn";
+export function DraftLink({ invoice }: { invoice: InvoiceText }) {
   const wanted = encodeDraft({ from: invoice.from, memo: invoice.job, amount: invoice.amount });
   const [made, setMade] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -33,27 +32,27 @@ export function DraftLink({ invoice, aside }: { invoice: InvoiceText; /** Set wh
           <motion.div key="link" {...swap}>
             <div className="made">
               <input ref={field} readOnly aria-label="Your invoice link" value={link} onFocus={(e) => e.target.select()} />
-              <button type="button" className={look} onClick={() => void copy()}>
+              <button type="button" className="btn soft" onClick={() => void copy()}>
                 {copied === link ? "Copied" : "Copy link"}
               </button>
             </div>
             <p>
-              This is a draft. Your client can <a href={`#/draft?i=${code}`}>read it</a> but not pay it until you {aside ? "connect a wallet" : <a href={`#/request?i=${code}`}>connect a wallet</a>}.
+              This is a draft. Your client can <a href={`#/draft?i=${code}`}>read it</a> but not pay it until you connect a wallet and send the final link.
             </p>
           </motion.div>
         ) : (
           <motion.div key="make" {...swap}>
             <button
               type="button"
-              className={look}
+              className="btn soft"
               onClick={() => {
                 setMade(wanted);
                 setFailed(!wanted);
               }}
             >
-              {aside ? "Make a draft link" : "Make this invoice link"}
+              Make a draft link
             </button>
-            <p>{failed && !wanted ? "Add your name and an amount above zero." : aside ? "Your client can read it now. You can connect a wallet later." : "Write your own details on the invoice first. No wallet needed."}</p>
+            <p>{failed && !wanted ? "Add your name and an amount above zero." : "Your client can read it now. You can connect a wallet later."}</p>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,5 +1,5 @@
 import type { PoolSession } from "@0xbow/privacy-pools-v2-sdk";
-import { createContext, useContext } from "react";
+import { createContext, useContext, type Dispatch, type SetStateAction } from "react";
 import { createPublicClient, createWalletClient, custom, http, UserRejectedRequestError, type Account, type Chain, type EIP1193Provider, type Transport, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
@@ -63,7 +63,14 @@ export async function connect(): Promise<Connected> {
   const session = await openSession(client, address, endpoints, { relayers: [relayer ?? absentRelayer] });
   const chain = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
   const [registered, gas] = await Promise.all([session.isKeystoreRegistered(), chain.getBalance({ address }).catch(() => null)]);
+  // The visitor may have picked another account while this one was opening.
+  if (!import.meta.env.DEV && !(await isCurrent(address))) throw new Error("The account in your wallet changed. Connect again.");
   return { address, session, registered, gas, relayer: relayer !== null };
+}
+
+async function isCurrent(address: string): Promise<boolean> {
+  const [now] = (await window.ethereum?.request({ method: "eth_accounts" })) ?? [];
+  return now?.toLowerCase() === address.toLowerCase();
 }
 
 /** The pool keys belong to one address, so another account in the wallet needs a new session. */
@@ -72,10 +79,12 @@ export function onOtherAccount(address: string, leave: () => void): () => void {
     if (accounts[0]?.toLowerCase() !== address.toLowerCase()) leave();
   };
   window.ethereum?.on("accountsChanged", changed);
+  // The account may have changed before anyone listened.
+  window.ethereum?.request({ method: "eth_accounts" }).then(changed, () => {});
   return () => window.ethereum?.removeListener("accountsChanged", changed);
 }
 
-export const WalletContext = createContext<{ wallet: Connected | null; setWallet: (wallet: Connected) => void }>({
+export const WalletContext = createContext<{ wallet: Connected | null; setWallet: Dispatch<SetStateAction<Connected | null>> }>({
   wallet: null,
   setWallet: () => {},
 });

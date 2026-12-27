@@ -3,7 +3,7 @@ import { useState } from "react";
 import { isAddress, toHex } from "viem";
 import { BNB } from "../pool/bnb";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../pool/relay";
-import { bnb, download, short } from "./format";
+import { bnb, short } from "./format";
 import { TaskStatus } from "./TaskStatus";
 import { TxLink } from "./TxLink";
 import { useTask } from "./useTask";
@@ -19,13 +19,11 @@ const states: Record<string, string> = {
 interface Props {
   wallet: Connected;
   notes: Note[];
-  /** The job on the invoice that a note paid, when this browser wrote it. */
-  jobOf: (note: Note) => string;
   after: () => Promise<void>;
 }
 
 /** Every sum the wallet holds in the pool, and what can be done with it. */
-export function Funds({ wallet, notes, jobOf, after }: Props) {
+export function Funds({ wallet, notes, after }: Props) {
   const task = useTask();
   const [to, setTo] = useState("");
 
@@ -34,7 +32,8 @@ export function Funds({ wallet, notes, jobOf, after }: Props) {
       const value = BigInt(note.value);
       const fee = await estimateFee("receive", value);
       const amount = withdrawable(value, fee);
-      if (!confirm(`Send ${bnb(amount)} to ${to}? The relayer's fee is ${bnb(fee)}. This cannot be undone.`)) return "Nothing was sent.";
+      const spare = value - amount - fee;
+      if (!confirm(`Send ${bnb(amount)} to ${to}? The relayer takes ${bnb(fee)}. Another ${bnb(spare)} stays in the pool in case the fee rises. This cannot be undone.`)) return "Nothing was sent.";
       const option = await freshOption(async () => {
         const { relayerOptions } = await wallet.session.prepareWithdraw({
           inputCommitments: [note.commitment],
@@ -66,13 +65,6 @@ export function Funds({ wallet, notes, jobOf, after }: Props) {
       );
     });
 
-  const receipt = (note: Note) =>
-    task.run("Writing the receipt", async () => {
-      const { payeeReceipt } = await import("../pool/receipt");
-      download("kuitansi-income.json", payeeReceipt(note, jobOf(note)));
-      return "Receipt downloaded.";
-    });
-
   const ready = notes.some((note) => note.status === "ACTIVE");
   return (
     <>
@@ -94,14 +86,9 @@ export function Funds({ wallet, notes, jobOf, after }: Props) {
             <span>{states[note.status]}</span>
             {note.txHash && <TxLink hash={note.txHash} />}
             {note.status === "ACTIVE" && (
-              <>
-                <button type="button" className="quiet" disabled={!!task.busy} onClick={() => receipt(note)}>
-                  Receipt for this note
-                </button>
-                <button type="button" className="quiet" disabled={!isAddress(to) || !!task.busy} onClick={() => withdraw(note)}>
-                  Withdraw
-                </button>
-              </>
+              <button type="button" className="quiet" disabled={!isAddress(to) || !!task.busy} onClick={() => withdraw(note)}>
+                Withdraw
+              </button>
             )}
             {(note.status === "PENDING" || note.status === "REJECTED") && (
               <button type="button" className="quiet" disabled={!!task.busy} onClick={() => takeBack(note)}>

@@ -50,7 +50,7 @@ export default function Draft({ code }: { code: string }) {
       card={() => <PublicRecord paid={false} />}
     >
       <div className="go">
-        <a className="btn" href="#how">
+        <a className="btn" href="#/docs?to=pay">
           See how paying works
         </a>
         <a href={`#/request?i=${code}`}>This is mine, finish it</a>

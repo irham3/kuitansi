@@ -31,7 +31,7 @@ export function Slip({ receipt, verdict }: { receipt: Receipt; verdict: Verdict 
             <dd>{new Date(Number(verdict.paidAt) * 1000).toLocaleString()}</dd>
           </>
         )}
-        <dt>Funding history tag</dt>
+        <dt>Deposit tag</dt>
         <dd>
           <code>{short(note.label)}</code>
           <small>Two receipts with the same tag were paid from the same deposit.</small>
