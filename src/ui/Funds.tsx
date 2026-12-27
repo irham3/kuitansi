@@ -5,7 +5,7 @@ import { isAddress, toHex } from "viem";
 import { BNB } from "../pool/bnb";
 import { landed } from "../pool/chain";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../pool/relay";
-import { bnb, short } from "./format";
+import { bnb, cost, short } from "./format";
 import { settle } from "./sent";
 import { TaskStatus } from "./TaskStatus";
 import { TxLink } from "./TxLink";
@@ -37,7 +37,7 @@ export function Funds({ wallet, notes, tooSmall, after }: Props) {
       const fee = await estimateFee("receive", value);
       const amount = withdrawable(value, fee);
       const spare = value - amount - fee;
-      if (!confirm(`Send ${bnb(amount)} to ${to}? The relayer takes ${bnb(fee)}. Another ${bnb(spare)} stays in the pool in case the fee rises. This cannot be undone.`)) return "Nothing was sent.";
+      if (!confirm(`Send ${bnb(amount)} to ${to}? The relayer, which sends it for you, takes ${cost(fee)}. Another ${cost(spare)} stays in the pool in case the fee rises. This cannot be undone.`)) return "Nothing was sent.";
       const option = await freshOption(async () => {
         const { relayerOptions } = await wallet.session.prepareWithdraw({
           inputCommitments: [note.commitment],

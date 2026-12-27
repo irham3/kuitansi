@@ -82,6 +82,9 @@ export default function App() {
   return (
     <WalletContext.Provider value={{ wallet, setWallet }}>
       <MotionConfig reducedMotion={still ? "always" : "user"}>
+        <button type="button" className="btn skip" onClick={() => document.querySelector("main")?.focus()}>
+          Skip to the page
+        </button>
         <header className="top">
           <a className="brand" href={home}>
             <img src="/mark.svg" alt="" width="26" height="26" />
@@ -124,6 +127,8 @@ export default function App() {
             </a>
           </p>
           <p>
+            <a href="#/pay">Pay an invoice</a>
+            <a href="#/verify">Check a receipt</a>
             <a href="#/docs?to=limits">Limits</a>
             <a href="#/docs">Docs</a>
             <a href={source}>Read the source</a>

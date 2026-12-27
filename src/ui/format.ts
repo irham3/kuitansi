@@ -1,6 +1,8 @@
 import { formatEther } from "viem";
 
 export const bnb = (wei: string | bigint): string => `${formatEther(BigInt(wei))} BNB`;
+/** A cost, rounded up to eight decimals so it is never understated. */
+export const cost = (wei: bigint): string => bnb(((wei + 9_999_999_999n) / 10_000_000_000n) * 10_000_000_000n);
 export const short = (hex: string): string => `${hex.slice(0, 8)}…${hex.slice(-6)}`;
 
 /** The date of a hex timestamp in milliseconds. */

@@ -86,6 +86,7 @@ export default function Request({ code }: { code: string }) {
           <p aria-live="polite">{next}</p>
         </>
       }
+      onPaper={!made}
       ink={made && sent}
       under="to send to your client"
       sheet={

@@ -15,7 +15,7 @@ import { Deposit } from "../Deposit";
 import { Card, PublicRecord, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, day, download } from "../format";
+import { bnb, cost, day, download } from "../format";
 import { wasDeclined } from "../explain";
 import { keep, recall } from "../keep";
 import { forgetSent } from "../sent";
@@ -236,6 +236,9 @@ function Counter({ wallet, invoice, onPaid }: Props) {
 
   /** Looks for a payment sent before a reload or a lost connection. True when there is nothing left to pay now. */
   const settleTries = async (notes: Note[]): Promise<boolean> => {
+    if (localStorage.getItem(triesKey) !== null && recall(triesKey, triesSchema) === null) {
+      throw new Plain(`This browser's record of your last payment is damaged, so we cannot tell whether it arrived. Ask ${invoice.from} before you pay again, on a new invoice link.`);
+    }
     const made = tries();
     for (const { receipt: paid, route } of made) {
       const at = await enteredAt(BigInt(paid.note.commitment));
@@ -394,7 +397,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
             <p>
               {fee === undefined
                 ? "No relayer can send this right now. Try again in a few minutes, or send it from your wallet, which shows that you used the pool."
-                : `Total: ${bnb(amount + fee)}. That is the invoice plus ${bnb(fee)} for the relayer, a service that sends the payment so your wallet does not appear on chain. Once sent, it cannot be undone.`}
+                : `Total: ${cost(amount + fee)}. That is the invoice plus ${cost(fee)} for the relayer, a service that sends the payment so your wallet does not appear on chain. Once sent, it cannot be undone.`}
             </p>
             <button type="button" className="btn" onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
               Pay privately
