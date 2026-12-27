@@ -8,7 +8,8 @@ export const forgetStarted = () => sessionStorage.removeItem(KEY);
 
 export function startedInvoice(): Partial<InvoiceText> {
   try {
-    return JSON.parse(sessionStorage.getItem(KEY) ?? "{}") as Partial<InvoiceText>;
+    const saved = Object.entries(JSON.parse(sessionStorage.getItem(KEY) ?? "{}") as object);
+    return Object.fromEntries(saved.filter(([, value]) => typeof value === "string"));
   } catch {
     return {};
   }

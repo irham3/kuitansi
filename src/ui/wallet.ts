@@ -4,9 +4,9 @@ import { createContext, useContext, type Dispatch, type SetStateAction } from "r
 import { createWalletClient, custom, http, UserRejectedRequestError, type Account, type Chain, type EIP1193Provider, type Transport, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
-import { chain } from "../pool/chain";
+import { chain, outcomeOf } from "../pool/chain";
 import { endpoints } from "../pool/config";
-import { WRONG_NETWORK } from "./explain";
+import { wasDeclined, WRONG_NETWORK } from "./explain";
 import { forgetSent, rememberAsked, rememberHash } from "./sent";
 
 declare global {
@@ -52,13 +52,15 @@ export async function walletClient(): Promise<WalletClient<Transport, Chain, Acc
   if ((await provider.getChainId()) !== bsc.id) await moveToBnbChain(provider);
   const client = createWalletClient({ account: address, chain: bsc, transport: custom(window.ethereum) });
   const sendTransaction = async (transaction: Parameters<typeof client.sendTransaction>[0]) => {
-    rememberAsked(address, await chain.getTransactionCount({ address }));
+    const nonce = await chain.getTransactionCount({ address, blockTag: "pending" });
+    rememberAsked(address, nonce);
     try {
       const hash = await client.sendTransaction(transaction);
       rememberHash(address, hash);
       return hash;
     } catch (cause) {
-      forgetSent(address);
+      // A wallet can fail after it has sent. Only the chain can say that nothing went out.
+      if (wasDeclined(cause) || (await outcomeOf({ hash: null, nonce }, address).catch(() => "waiting")) === "never sent") forgetSent(address);
       throw cause;
     }
   };
