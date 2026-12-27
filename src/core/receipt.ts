@@ -82,20 +82,20 @@ export async function verifyReceipt(receipt: Receipt, ctx: ReceiptContext, bille
   const timestamp = knownPool && commitment ? await ctx.commitmentTimestamp(BigInt(note.commitment)) : 0n;
   const checks: Check[] = [
     { name: "A BNB payment in the Privacy Pools v2 pool on BNB Chain", ok: knownPool },
-    { name: "Amount and token match the note", ok: commitment },
-    { name: "The pool holds this note on chain", ok: timestamp > 0n },
+    { name: "The amount and coin match the number in the file", ok: commitment },
+    { name: "The pool on BNB Chain holds this payment", ok: timestamp > 0n },
   ];
   let recipient: Recipient = "unproven";
   if (note.ownerAddress && note.noteSecret) {
     const ok = same(ctx.hash([note.ownerAddress, note.noteSecret]), note.noteAddressHash);
-    checks.push({ name: "The note belongs to the named wallet", ok });
+    checks.push({ name: "The payment belongs to the named wallet", ok });
     if (ok) recipient = "wallet";
   }
   if (billed) {
     const ok = billed.noteAddressHashes.some((code) => same(code, note.noteAddressHash));
-    checks.push({ name: "The note uses a one-time code from this invoice", ok });
+    checks.push({ name: "The payment went to the one-time code on this invoice", ok });
     const inFull = same(billed.tokenId, note.tokenId) && BigInt(note.value) >= BigInt(billed.amount);
-    checks.push({ name: "The note covers the invoiced amount", ok: inFull });
+    checks.push({ name: "The payment covers the invoiced amount", ok: inFull });
     if (ok && recipient === "unproven") recipient = "invoice";
   }
   const ok = checks.every((c) => c.ok);

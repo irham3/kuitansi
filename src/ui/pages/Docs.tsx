@@ -30,8 +30,7 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
           <li>Press Create payment link and send the link to your client. They can pay it for 7 days. After that, make a new one.</li>
           <li>Download a sealed backup. The secret that collects the payment is only in your browser.</li>
           <li>
-            Open <a href="#/account">Account</a> at any time and connect the same wallet. It lists your invoices, what was paid and your balance. From there you can save a receipt or
-            withdraw.
+            Open <a href="#/account">Account</a> at any time and connect the same wallet. It lists your invoices, what was paid and your balance. From there you can save the receipt of a paid invoice, also after you withdraw. It names your wallet, so it suits an accountant. The receipt your client downloads proves the same payment without naming your wallet, when it is checked with the invoice link.
           </li>
         </ol>
         <p>Without a wallet you can still make a draft link. Your client can read a draft, but cannot pay it.</p>
@@ -44,12 +43,15 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <ol>
-          <li>Open the link and connect the wallet you pay from.</li>
-          <li>Press Find my funds in the pool. If there is no approved deposit, add one of at least 0.02 BNB.</li>
-          <li>Wait for 0xbow to approve the deposit. This usually takes under an hour and can take 7 days. You can close the page and come back with the same wallet.</li>
-          <li>Prepare the payment. Your device makes the proof, then you see the relayer's fee.</li>
+          <li>Open the link, or paste it on <a href="#/pay">Pay an invoice</a>, and connect the wallet you pay from.</li>
+          <li>Kuitansi looks for your funds in the pool. If there is no approved deposit, add one of at least 0.02 BNB.</li>
+          <li>Wait for 0xbow to approve the deposit. This usually takes under an hour and can take 7 days. You can close the page and come back with the same wallet. An open page checks every minute.</li>
+          <li>Prepare the payment. Your device makes the proof, then you see the total with the relayer's fee.</li>
           <li>Press Pay privately and download the receipt.</li>
         </ol>
+        <p>
+          If the page closes or the connection drops while something is being sent, open it again in the same browser and connect the same wallet. Kuitansi looks on BNB Chain for what was sent and holds back the send button until it knows.
+        </p>
         <p>Deposit more than the invoice, and before you need it. The deposit is public, so a matching sum is a hint. You can also deposit from <a href="#/account">Account</a> before you have an invoice.</p>
         <p>
           An invoice link runs out 7 days after it was made. The deposit does not. If approval took longer, ask for a new link and pay it from the same deposit. If a deposit is refused or

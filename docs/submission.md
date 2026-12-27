@@ -48,4 +48,4 @@ Deposits and withdrawals are public. Matching amounts and timing can hint at who
 
 The deployed app talks to BNB mainnet, 0xbow's approval service and 0xbow's relayer. In the fork run the contracts, circuits, proofs and fee quotes are real. Approval is simulated from the real snapshot, and a local stand-in submits relayed transactions, so 0xbow's relayer has not yet submitted one of ours. The sample receipts on the check page come from that fork, so their last check fails against mainnet and the page says so.
 
-The code is not audited.
+Known limits are in [SECURITY.md](../SECURITY.md) and [THREAT-MODEL.md](../THREAT-MODEL.md).

@@ -1,3 +1,5 @@
+import { Plain } from "../core/plain";
+import { lacksInvoices } from "./invoiceBook";
 import { download } from "./format";
 import { TaskStatus } from "./TaskStatus";
 import { useTask } from "./useTask";
@@ -9,7 +11,7 @@ async function readBackup(file: File): Promise<Sealed> {
   try {
     return JSON.parse(await file.text()) as Sealed;
   } catch {
-    throw new Error("This file is not a Kuitansi backup.");
+    throw new Plain("This file is not a Kuitansi backup.");
   }
 }
 
@@ -22,8 +24,9 @@ export function SaveBackup({ wallet }: { wallet: Connected }) {
       <form
         action={(form) =>
           void task.run("Sealing the backup", async () => {
+            if (await lacksInvoices(wallet)) throw new Plain("You made an invoice in another tab. Load this page again, then back up, so the file holds every invoice.");
             download("kuitansi-backup.json", await wallet.session.exportAccountSealed(String(form.get("passphrase"))));
-            return "Backup downloaded. Keep the passphrase somewhere else.";
+            return "Backup downloaded. Keep the passphrase somewhere else. Nobody can reset it.";
           })
         }
       >
@@ -45,7 +48,10 @@ export function RestoreBackup({ wallet, after }: { wallet: Connected; after: () 
   const restore = (form: FormData) =>
     task.run("Restoring", async () => {
       const sealed = await readBackup(form.get("file") as File);
-      await wallet.session.importAccountSealed(sealed, String(form.get("passphrase")));
+      await wallet.session.importAccountSealed(sealed, String(form.get("passphrase"))).catch((cause: unknown) => {
+        if (cause instanceof Error && /at-rest decryption failed/i.test(cause.message)) throw cause;
+        throw new Plain("This backup could not be restored. Check that it is a Kuitansi backup made with this wallet. Nothing here was changed.", { cause });
+      });
       void after();
       return "Backup restored.";
     });

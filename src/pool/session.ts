@@ -1,16 +1,21 @@
 import {
   type CircuitManifest,
   DEFAULT_CIRCUIT_MANIFEST,
+  InMemoryStorageService,
   PoolSessionBuilder,
   relayerInfoFromDetails,
   type PoolSession,
   type RelayerInfo,
 } from "@0xbow/privacy-pools-v2-sdk";
 import type { Account, Address, Chain, Transport, WalletClient } from "viem";
+import { Plain } from "../core/plain";
 import { BNB } from "./bnb";
 import { derivationPayload, deriveKeys } from "./keys";
 import { parseSeeds } from "./snapshot";
+import { browserStorage } from "./storage";
 
+/** How long a service may stay silent. */
+const PATIENCE_MS = 20_000;
 const DEPLOY_BLOCK = "0x71debe0"; // 119401440, Keystore deployment
 
 export interface Endpoints {
@@ -19,8 +24,8 @@ export interface Endpoints {
 }
 
 export async function fetchRelayer(): Promise<RelayerInfo> {
-  const response = await fetch(`${BNB.relayerUrl}/v1/details/evm/${BNB.chainId}`);
-  if (!response.ok) throw new Error(`Relayer is unavailable (HTTP ${response.status})`);
+  const response = await fetch(`${BNB.relayerUrl}/v1/details/evm/${BNB.chainId}`, { signal: AbortSignal.timeout(PATIENCE_MS) });
+  if (!response.ok) throw new Error(`Relayer answered HTTP ${response.status}`);
   return relayerInfoFromDetails({ url: BNB.relayerUrl, name: "0xbow relayer" }, await response.json());
 }
 
@@ -52,10 +57,11 @@ export async function openSession(
     : { circuitGatewayUrls: CIRCUIT_GATEWAYS, circuitManifest: hexDigests(DEFAULT_CIRCUIT_MANIFEST) };
   const response = await fetch(
     `${endpoints.aspUrl}/${BNB.chainId}/public/event-snapshot/payload?entrypoint=${BNB.deployment.entrypointAddress}`,
+    { signal: AbortSignal.timeout(PATIENCE_MS) },
   );
-  if (!response.ok) throw new Error(`ASP is unavailable (HTTP ${response.status})`);
+  if (!response.ok) throw new Plain("0xbow's approval service did not answer, so your account cannot open now. Nothing was sent. Try again in a few minutes.");
   const seeds = parseSeeds(await response.json());
-  return PoolSessionBuilder.create({
+  return PoolSessionBuilder.fromConfig({
     chainId: BNB.chainId,
     rpcUrl: endpoints.rpcUrl,
     ownerAddress: owner,
@@ -67,7 +73,8 @@ export async function openSession(
     aspUrl: endpoints.aspUrl,
     relayers: options.relayers,
     walletInteractor: { type: "viem", walletClient },
-    persistentStorage: { type: typeof window === "undefined" ? "memory" : "local", prefix: `kuitansi-${owner.toLowerCase()}` },
     ...circuits,
-  });
+  })
+    .withStorageService(typeof window === "undefined" ? new InMemoryStorageService() : browserStorage(owner))
+    .create();
 }

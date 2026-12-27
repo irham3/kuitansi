@@ -1,3 +1,4 @@
+import { Plain } from "../../core/plain";
 import { serializePaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
 import { useState } from "react";
 import { parseEther, toHex } from "viem";
@@ -12,12 +13,15 @@ import { ends } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { day } from "../format";
 import { keepInvoice, payLink } from "../invoiceBook";
+import { forgetStarted, startedInvoice, startInvoice } from "../startedInvoice";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import { useWallet, type Connected } from "../wallet";
 import { Workbench } from "../Workbench";
 
 interface Made {
+  /** The wallet that holds its secret. */
+  owner: string;
   link: string;
   code: string;
   until?: string;
@@ -29,7 +33,7 @@ const sent = { text: "READY" };
 
 /** Continues a draft that was written without a wallet. */
 function startFrom(code: string): typeof blank {
-  if (!code) return blank;
+  if (!code) return { ...blank, ...startedInvoice() };
   try {
     const { from, memo, amount } = decodeDraft(code);
     return { from, job: memo, amount };
@@ -45,28 +49,46 @@ export default function Request({ code }: { code: string }) {
   const [made, setMade] = useState<Made | null>(null);
 
   const write = (change: Partial<typeof blank>) => {
-    setDraft({ ...draft, ...change });
+    const next = { ...draft, ...change };
+    setDraft(next);
+    // A reload keeps what was typed.
+    startInvoice(next);
     setMade(null);
   };
 
   const createInvoice = (wallet: Connected) =>
     task.run("Making the invoice", async () => {
       const amount = parseEther(draft.amount);
-      if (amount === 0n) throw new Error("The amount must be more than zero.");
+      if (amount === 0n) throw new Plain("The amount must be more than zero.");
       const request = await wallet.session.generatePaymentRequest({ amount: toHex(amount), tokenId: BNB.native });
       const code = encodeInvoice({ v: 1, from: draft.from, memo: draft.job, request: serializePaymentRequest(request) });
+      // Asks the browser not to clear this site when space runs low. The secret of the invoice is only here.
+      await navigator.storage?.persist?.().catch((cause: unknown) => console.warn(cause));
       keepInvoice(wallet.address, request.paymentId, code);
-      setMade({ link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });
+      forgetStarted();
+      setMade({ owner: wallet.address, link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });
     });
+
+  const written = draft.from.trim() !== "" && /[1-9]/.test(draft.amount);
+  const next = made
+    ? "Last step: send the link to your client. When they pay, the money shows up in Account."
+    : !written
+      ? "Step 1 of 4: fill in the paper with your name, the job and the amount. Your wallet address will not be on it."
+      : wallet?.registered
+        ? "Step 4 of 4: create the link your client pays with."
+        : wallet
+          ? "Step 3 of 4: register your wallet, once only. It costs a small network fee."
+          : "Step 2 of 4: connect the wallet that gets the money.";
 
   return (
     <Workbench
       head={
         <>
           <h1>Write the invoice</h1>
-          <p>Fill in the paper, then make a link. Your wallet address is on neither.</p>
+          <p aria-live="polite">{next}</p>
         </>
       }
+      onPaper={!made}
       ink={made && sent}
       under="to send to your client"
       sheet={
@@ -93,19 +115,19 @@ export default function Request({ code }: { code: string }) {
         }}
       >
         <Connect why="Connect the wallet that gets the money. Kuitansi never asks for its secret phrase or private key.">
-          {() => <button className="btn" disabled={!!task.busy}>Create payment link</button>}
+          {() => !made && <button className="btn" disabled={!!task.busy}>Create payment link</button>}
         </Connect>
         <TaskStatus task={task} />
       </form>
 
       {!wallet && (
         <section className="panel">
-          <h2>Or send a draft first</h2>
-          <DraftLink invoice={draft} aside />
+          <h2>No wallet at hand? Send a draft</h2>
+          <DraftLink invoice={draft} />
         </section>
       )}
       {made && <PaymentLink made={made} />}
-      {made && wallet && <SaveBackup wallet={wallet} />}
+      {made && wallet?.address === made.owner && <SaveBackup wallet={wallet} />}
     </Workbench>
   );
 }

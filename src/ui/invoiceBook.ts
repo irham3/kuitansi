@@ -1,18 +1,21 @@
+import { z } from "zod";
 import { decodeInvoice, type Invoice } from "../core/invoice";
+import { keep, recall } from "./keep";
+import type { Connected } from "./wallet";
 
 /** The links made on this browser, by payment id. The pool only keeps the amount and the secret. */
 const keyOf = (address: string) => `kuitansi-invoices-${address.toLowerCase()}`;
 
-function codes(address: string): Record<string, string> {
-  try {
-    return JSON.parse(localStorage.getItem(keyOf(address)) ?? "{}") as Record<string, string>;
-  } catch {
-    return {};
-  }
-}
+const codes = (address: string): Record<string, string> => recall(keyOf(address), z.record(z.string(), z.string())) ?? {};
 
 export function keepInvoice(address: string, paymentId: string, code: string) {
-  localStorage.setItem(keyOf(address), JSON.stringify({ ...codes(address), [paymentId]: code }));
+  keep(keyOf(address), { ...codes(address), [paymentId]: code });
+}
+
+/** True when another tab made an invoice that this one has not loaded. */
+export async function lacksInvoices({ address, session }: Connected): Promise<boolean> {
+  const loaded = new Set<string>(((await session.exportAccount()).paymentRequests ?? []).map((one) => one.paymentId));
+  return Object.keys(codes(address)).some((id) => !loaded.has(id));
 }
 
 /** Null for an invoice that came back from a backup: its name and job were never in the file. */

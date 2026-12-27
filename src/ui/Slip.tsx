@@ -2,15 +2,19 @@ import type { Receipt, Verdict } from "../core/receipt";
 import { bnb, short } from "./format";
 
 const recipientText = {
-  wallet: "Wallet named in the receipt",
-  invoice: "Holder of the invoice. Wallet not shown",
+  wallet: "",
+  invoice: "Whoever wrote the invoice. Wallet not shown",
   unproven: "Not shown by this file alone",
 };
+
+/** The wallet a receipt names and proves, or an empty text. */
+export const payeeOf = ({ note }: Receipt, verdict: Verdict): string =>
+  verdict.recipient === "wallet" && note.ownerAddress ? `0x${BigInt(note.ownerAddress).toString(16).padStart(40, "0")}` : "";
 
 /** What the receipt shows, and what it keeps back. */
 export function Slip({ receipt, verdict }: { receipt: Receipt; verdict: Verdict }) {
   const { note, payment } = receipt;
-  const wallet = verdict.recipient === "wallet" && note.ownerAddress ? `0x${BigInt(note.ownerAddress).toString(16).padStart(40, "0")}` : "";
+  const wallet = payeeOf(receipt, verdict);
   return (
     <article className="slip panel" aria-label="What this receipt reveals">
       <h2>What this receipt reveals</h2>
@@ -19,7 +23,7 @@ export function Slip({ receipt, verdict }: { receipt: Receipt; verdict: Verdict 
         <dd className="figure">{bnb(note.value)}</dd>
         {payment.memo && (
           <>
-            <dt>Memo (written by the issuer, not proven)</dt>
+            <dt>For (typed by a person, not proven)</dt>
             <dd>{payment.memo}</dd>
           </>
         )}
@@ -31,7 +35,7 @@ export function Slip({ receipt, verdict }: { receipt: Receipt; verdict: Verdict 
             <dd>{new Date(Number(verdict.paidAt) * 1000).toLocaleString()}</dd>
           </>
         )}
-        <dt>Funding history tag</dt>
+        <dt>Deposit tag</dt>
         <dd>
           <code>{short(note.label)}</code>
           <small>Two receipts with the same tag were paid from the same deposit.</small>

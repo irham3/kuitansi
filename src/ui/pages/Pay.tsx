@@ -1,10 +1,13 @@
 import { parsePaymentRequest, type Note, type PaymentRequest, type PrepareTransferResult } from "@0xbow/privacy-pools-v2-sdk";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { formatEther } from "viem";
-import { decodeInvoice, isExpired, type Invoice } from "../../core/invoice";
+import { z } from "zod";
+import { Plain } from "../../core/plain";
+import { decodeDraft, decodeInvoice, isExpired, type Invoice } from "../../core/invoice";
 import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../core/lineage";
 import { receiptSchema, type Receipt } from "../../core/receipt";
-import { isBnb } from "../../pool/bnb";
+import { BNB, isBnb } from "../../pool/bnb";
+import { enteredAt, landed } from "../../pool/chain";
 import { payerReceipt } from "../../pool/receipt";
 import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
@@ -12,9 +15,13 @@ import { Deposit } from "../Deposit";
 import { Card, PublicRecord, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, day, download, short } from "../format";
+import { bnb, cost, day, download, holding } from "../format";
+import { neverLeft } from "../explain";
+import { keep, recall } from "../keep";
+import { forgetSent, lastSent } from "../sent";
 import { TaskStatus } from "../TaskStatus";
 import { TxLink } from "../TxLink";
+import { useLive } from "../useLive";
 import { useTask } from "../useTask";
 import type { Connected } from "../wallet";
 import { Workbench } from "../Workbench";
@@ -32,16 +39,37 @@ export default function Pay({ code }: { code: string }) {
     }
   }, [code]);
 
-  return invoice ? <Bill invoice={invoice} /> : <Damaged />;
+  return invoice ? <Bill invoice={invoice} /> : <OpenLink broken={code !== ""} />;
 }
 
-function Damaged() {
+/** The page of a pasted link, or null when it holds no invoice. */
+function pageOf(link: string): string | null {
+  const code = link.trim().split("i=").pop() ?? "";
+  const kinds = [
+    ["pay", decodeInvoice],
+    ["draft", decodeDraft],
+  ] as const;
+  for (const [page, read] of kinds) {
+    try {
+      read(code);
+      return `#/${page}?i=${code}`;
+    } catch {
+      // Not this kind of link.
+    }
+  }
+  return null;
+}
+
+/** Where a payer starts without a link in the address, or with one that lost its end. */
+function OpenLink({ broken }: { broken: boolean }) {
+  const [link, setLink] = useState("");
+  const [refused, setRefused] = useState(false);
   return (
     <Workbench
       head={
         <>
           <h1>Pay an invoice</h1>
-          <p>Open the payment link you were sent. This one is missing or damaged, so there is nothing to pay.</p>
+          <p>{broken ? "This link is damaged, or part of it is missing. Copy the whole link again and paste it here." : "Paste the link you were sent. You see the invoice before you connect anything."}</p>
         </>
       }
       ink={null}
@@ -49,19 +77,32 @@ function Damaged() {
       sheet={
         <>
           <SheetHead title="Invoice" whose="No link opened" />
-          <SheetLine label="Billed by" plain>Not readable</SheetLine>
-          <SheetLine label="For" plain>Not readable</SheetLine>
-          <SheetLine label="Pay to" plain>Not readable</SheetLine>
+          <SheetLine label="Billed by" plain>Read from the link</SheetLine>
+          <SheetLine label="For" plain>Read from the link</SheetLine>
+          <SheetLine label="Pay to" plain>Read from the link</SheetLine>
         </>
       }
       card={() => <PublicRecord paid={false} />}
     >
-      <div className="go">
-        <a className="btn" href="#how">
-          See how paying works
-        </a>
-        <a href="#/request">Write an invoice</a>
-      </div>
+      <form
+        className="panel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const page = pageOf(link);
+          setRefused(!page);
+          if (page) location.hash = page;
+        }}
+      >
+        <label>
+          Invoice link
+          <input required spellCheck={false} autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} />
+        </label>
+        <button className="btn">Open the invoice</button>
+        {refused && <p className="bad" role="alert">This is not a whole Kuitansi invoice link. Copy it again from the message you got.</p>}
+      </form>
+      <p className="samples">
+        No invoice yet? <a href="#/account">Put funds in the pool first</a>, so they are approved when it comes.
+      </p>
     </Workbench>
   );
 }
@@ -82,8 +123,34 @@ function paidRows(route: Route): CardRow[] {
 
 const paidInk = { text: "PAID" };
 
+const receiptKeyOf = (address: string, invoice: OpenInvoice) => `kuitansi-paid-${address.toLowerCase()}-${invoice.request}`;
+const triesKeyOf = (address: string, invoice: OpenInvoice) => `kuitansi-paying-${address.toLowerCase()}-${invoice.request}`;
+const routeSchema = z.enum(["relayer", "wallet", "unknown"]);
+const routeKeyOf = (receiptKey: string) => receiptKey.replace("kuitansi-paid-", "kuitansi-route-");
+const routeOf = (receiptKey: string): Route => recall(routeKeyOf(receiptKey), routeSchema) ?? "unknown";
+/** How a wallet on this browser paid the invoice, or null when none did. */
+function paidHere(invoice: OpenInvoice): Route | null {
+  const receiptKey = Object.keys(localStorage).find((key) => key.startsWith("kuitansi-paid-") && key.endsWith(`-${invoice.request}`));
+  return receiptKey ? routeOf(receiptKey) : null;
+}
+
+/** Whether another wallet on this browser paid the invoice, or tried to and nobody saw the outcome. */
+function byOther(invoice: OpenInvoice, address: string): "paid" | "tried" | null {
+  const mine = [receiptKeyOf(address, invoice), triesKeyOf(address, invoice)];
+  const others = Object.keys(localStorage).filter((key) => key.endsWith(`-${invoice.request}`) && !mine.includes(key));
+  if (others.some((key) => key.startsWith("kuitansi-paid-"))) return "paid";
+  return others.some((key) => key.startsWith("kuitansi-paying-") && localStorage.getItem(key) !== "[]") ? "tried" : null;
+}
+
+/** A sum to deposit: the pool's smallest, or the need rounded up to four decimals. */
+function sumToAdd(needed: bigint): bigint {
+  const unit = 10n ** 14n;
+  const rounded = ((needed + unit - 1n) / unit) * unit;
+  return rounded > BNB.minDeposit ? rounded : BNB.minDeposit;
+}
+
 function Bill({ invoice }: { invoice: OpenInvoice }) {
-  const [route, setRoute] = useState<Route | null>(null);
+  const [route, setRoute] = useState<Route | null>(() => paidHere(invoice));
   const expired = isExpired(invoice.payment);
   return (
     <Workbench
@@ -114,12 +181,19 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
           This link ran out{invoice.payment.expiresAt && ` on ${day(invoice.payment.expiresAt)}`}. Ask {invoice.from} for a new one. Funds you already put in the pool are still yours and can pay it.
         </p>
       )}
-      <Connect why="Connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key.">
+      <Connect why={route ? "This invoice was paid from this browser. Connect the same wallet to get the receipt." : "Step 1 of 4: connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key. If you started before, connect the same wallet to carry on. If you already paid on another device, do not pay again: this page knows only the payments made in this browser."}>
         {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setRoute} />}
       </Connect>
     </Workbench>
   );
 }
+
+const triesSchema = z.array(z.object({ at: z.number(), route: z.enum(["relayer", "wallet"]), from: z.string(), receipt: receiptSchema }));
+type Tries = z.infer<typeof triesSchema>;
+/** Stands in a receipt until the transaction is known. */
+const NO_HASH = "0x0";
+/** A relayer's quote lasts about a minute. A payment that is not there after this long will not come. */
+const LAPSE_MS = 180_000;
 
 function feeOf(prepared: PrepareTransferResult): bigint | undefined {
   const fee = prepared.relayOptions[0]?.selectedQuote.quote.feeCommitment.feeAmount;
@@ -141,31 +215,90 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const [needed, setNeeded] = useState(0n);
   const [prepared, setPrepared] = useState<PrepareTransferResult | null>(null);
   // Kept in this browser, so a reload does not lose the receipt or offer to pay again.
-  const receiptKey = `kuitansi-paid-${wallet.address.toLowerCase()}-${invoice.request}`;
-  const [receipt, setReceipt] = useState<Receipt | null>(() => {
-    const saved = localStorage.getItem(receiptKey);
-    return saved ? (receiptSchema.safeParse(JSON.parse(saved)).data ?? null) : null;
-  });
-  const [route, setRoute] = useState<Route>("unknown");
+  const receiptKey = receiptKeyOf(wallet.address, invoice);
+  const [receipt, setReceipt] = useState<Receipt | null>(() => recall(receiptKey, receiptSchema));
+  // Every payment that was sent and whose outcome this browser never saw.
+  const triesKey = triesKeyOf(wallet.address, invoice);
+  const tries = () => recall(triesKey, triesSchema) ?? [];
+  const [waiting, setWaiting] = useState(() => receipt === null && tries().length > 0);
+  const [lapsed, setLapsed] = useState(false);
+  const [route, setRoute] = useState<Route>(() => routeOf(receiptKey));
   useEffect(() => {
     if (receipt) onPaid(route);
   }, [receipt, route, onPaid]);
-  const book = (): LineageBook => JSON.parse(localStorage.getItem(bookKey) ?? "{}") as LineageBook;
+  const book = (): LineageBook => recall(bookKey, z.record(z.string(), z.array(z.string()))) ?? {};
   const amount = BigInt(invoice.payment.amount);
 
-  const look = () =>
-    task.run("Reading your notes", async () => {
-      await wallet.session.discoverNotes();
-      const notes = (await wallet.session.exportAccount()).notes.filter((n) => isBnb(n.tokenId));
-      setPending(notes.filter((n) => n.status === "PENDING"));
-      // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
-      const fee = await estimateFee("transfer", amount).catch(() => 0n);
-      const total = amount + withMargin(fee);
-      setNeeded(total);
-      setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, total, book()));
-      setPrepared(null);
-      setLooked(true);
-    });
+  const finish = (paid: Receipt, by: Route) => {
+    try {
+      keep(receiptKey, paid);
+      keep(routeKeyOf(receiptKey), by);
+      localStorage.removeItem(triesKey);
+    } catch (cause) {
+      // The payment is made. The receipt can still be downloaded from this page.
+      console.error(cause);
+    }
+    setWaiting(false);
+    setRoute(by);
+    setReceipt(paid);
+  };
+
+  const paidInOtherTab = (): boolean => {
+    const paid = recall(receiptKey, receiptSchema);
+    if (paid) finish(paid, routeOf(receiptKey));
+    return paid !== null;
+  };
+
+  /** Looks for a payment sent before a reload or a lost connection. True when there is nothing left to pay now. */
+  const settleTries = async (notes: Note[]): Promise<boolean> => {
+    if (paidInOtherTab()) return true;
+    if (localStorage.getItem(triesKey) !== null && recall(triesKey, triesSchema) === null) {
+      throw new Plain(`This browser's record of your last payment is damaged, so we cannot tell whether it arrived. Ask ${invoice.from} before you pay again, on a new invoice link.`);
+    }
+    const made = tries();
+    for (const { receipt: paid, route } of made) {
+      const at = await enteredAt(BigInt(paid.note.commitment));
+      if (at === 0n) continue;
+      // The change of the same transaction entered the pool in the same second.
+      const change = notes.find((n) => n.txHash && BigInt(n.label) === BigInt(paid.note.label) && n.createdAtBlock !== null && BigInt(n.createdAtBlock) === at);
+      finish({ ...paid, payment: { ...paid.payment, txHash: change?.txHash ?? paid.payment.txHash } }, route);
+      return true;
+    }
+    const recent = made.some((one) => Date.now() - one.at < LAPSE_MS);
+    setWaiting(recent);
+    setLapsed(made.length > 0 && !recent);
+    return recent;
+  };
+
+  const readNotes = async () => {
+    await wallet.session.discoverNotes();
+    const notes = (await wallet.session.exportAccount()).notes.filter((n) => isBnb(n.tokenId));
+    if (await settleTries(notes)) return;
+    setPending(notes.filter((n) => n.status === "PENDING"));
+    // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
+    const fee = await estimateFee("transfer", amount).catch(() => 0n);
+    const total = amount + withMargin(fee);
+    setNeeded(total);
+    const spendable = notes.filter((n) => n.status === "ACTIVE");
+    // A late payment can still arrive. The pool spends a deposit only once, so a retry from the same one can never pay twice.
+    const tried = new Set(tries().map((one) => one.from));
+    const held = spendable.filter((n) => tried.has(n.commitment));
+    const found = chooseNote(held.length > 0 ? held : spendable, invoice.from, total, book());
+    if (held.length > 0 && !found) throw new Plain("Your last payment did not arrive. It must be tried again from the same deposit, and the relayer's fee is too high for that now. Try again later.");
+    setChoice(found);
+    setPrepared(null);
+    setLooked(true);
+  };
+  const look = () => task.run("Looking for your funds in the pool", readNotes);
+  const other = receipt ? null : byOther(invoice, wallet.address);
+  const closed = receipt !== null || other !== null || isExpired(invoice.payment);
+  const first = useEffectEvent(() => {
+    if (!closed || waiting) void look();
+  });
+  useEffect(() => first(), []);
+  // A waiting deposit turns spendable without a click.
+  useLive(readNotes, !closed && !waiting && pending.length > 0 && !choice);
+  useLive(readNotes, receipt === null && waiting, 4_000);
 
   const prepare = () =>
     wallet.session.prepareFulfillPaymentRequest({
@@ -191,18 +324,44 @@ function Counter({ wallet, invoice, onPaid }: Props) {
           return "The relayer's fee went up while you waited. Check the new fee, then press Pay privately again.";
         }
       }
-      // Recorded before sending: a failed confirmation must not lose the warning.
-      localStorage.setItem(bookKey, JSON.stringify(recordPayment(book(), choice!.note.label, invoice.from)));
-      const result = viaRelayer
-        ? await wallet.session.relayTransfer(ready.relayOptions[0]!)
-        : await wallet.session.executeTransfer(ready.executeOptions);
-      const paid = payerReceipt(ready, result.txReceipt.txHash, invoice.memo);
-      localStorage.setItem(receiptKey, JSON.stringify(paid));
-      setRoute(viaRelayer ? "relayer" : "wallet");
-      setReceipt(paid);
+      const by = viaRelayer ? "relayer" : "wallet";
+      // Another tab or another wallet may have paid since this page looked. Nothing may wait between here and the record below.
+      if (paidInOtherTab()) return;
+      if (byOther(invoice, wallet.address)) throw new Plain("Another wallet on this browser has paid this invoice, or tried to. Nothing was sent now.");
+      const before = tries();
+      const from = choice!.note.commitment;
+      if (before.some((one) => Date.now() - one.at < LAPSE_MS) || (before.length > 0 && !before.some((one) => one.from === from))) {
+        setWaiting(true);
+        return;
+      }
+      // Recorded before sending: a closed tab must not lose the warning, or offer to pay twice.
+      keep(bookKey, recordPayment(book(), choice!.note.label, invoice.from));
+      keep(triesKey, [...before, { at: Date.now(), route: by, from, receipt: payerReceipt(ready, NO_HASH, invoice.memo) }] satisfies Tries);
+      const forget = () => keep(triesKey, before);
+      const result = await (viaRelayer ? wallet.session.relayTransfer(ready.relayOptions[0]!) : wallet.session.executeTransfer(ready.executeOptions)).catch((cause: unknown) => {
+        if (!viaRelayer && neverLeft(cause) && !lastSent(wallet.address)) {
+          forget();
+          throw cause;
+        }
+        setWaiting(true);
+        throw new Plain("We could not confirm the payment yet.", { cause });
+      });
+      if (!viaRelayer) forgetSent(wallet.address);
+      let hash: string;
+      try {
+        hash = landed(result.txReceipt);
+      } catch (cause) {
+        forget();
+        throw cause;
+      }
+      finish(payerReceipt(ready, hash, invoice.memo), by);
     });
 
   const fee = prepared ? feeOf(prepared) : undefined;
+
+  // A retry is recorded under this name already, which is no reason to warn.
+  const linkedTo = (choice?.linkedTo ?? []).filter((name) => !lapsed || name !== invoice.from.toLowerCase());
+  const onTheWay = pending.some((note) => BigInt(note.value) >= needed);
 
   if (receipt) {
     return (
@@ -210,8 +369,28 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         <h2>Paid</h2>
         <p>Keep the receipt. It proves this one payment and nothing else you have done.</p>
         <button type="button" className="btn" onClick={() => download("kuitansi-receipt.json", receipt)}>Download receipt</button>
-        <TxLink hash={receipt.payment.txHash} />
+        {receipt.payment.txHash !== NO_HASH && <TxLink hash={receipt.payment.txHash} />}
         <a href="#/account">See what is left in the pool</a>
+      </section>
+    );
+  }
+  if (waiting) {
+    return (
+      <section className="panel">
+        <h2>Payment not confirmed yet</h2>
+        <p>Do not pay again. It may already be on its way. This page looks for it by itself and shows the receipt when it arrives. If it has not arrived after 3 minutes, you can pay again.</p>
+      </section>
+    );
+  }
+  if (other) {
+    return (
+      <section className="panel">
+        <h2>{other === "paid" ? "Already paid" : "Another wallet tried to pay this"}</h2>
+        <p>
+          {other === "paid"
+            ? "Another wallet on this browser paid this invoice. Switch to that wallet to get the receipt."
+            : `Another wallet on this browser tried to pay this invoice, and we did not see it arrive. Switch to that wallet to check, so you do not pay twice. If you no longer have it, ask ${invoice.from} for a new link.`}
+        </p>
       </section>
     );
   }
@@ -220,29 +399,35 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   return (
     <>
       <section className="panel">
-        <button type="button" className="btn" onClick={look} disabled={!!task.busy}>
-          {looked ? "Check again" : "Find my funds in the pool"}
-        </button>
+        {looked && <h2>{choice ? "Step 4 of 4: pay" : onTheWay ? "Step 3 of 4: wait for approval" : "Step 2 of 4: put BNB in the pool"}</h2>}
+        {lapsed && <p className="warn">Your last payment did not arrive, and its money is still yours. You can pay again.</p>}
         {pending.length > 0 && (
           <p className="warn">
             {pending.length} {pending.length === 1 ? "deposit is" : "deposits are"} waiting for approval. The pool's compliance check usually takes under an hour and can take up
-            to 7 days. You can close this page and come back with the same wallet.
+            to 7 days. You can close this page and come back with the same wallet. While it is open, it looks again every minute.
           </p>
         )}
-        {looked && !choice && <p className="warn">No approved deposit covers this yet. With room for the relayer's fee it takes one of {bnb(needed)} or more.</p>}
+        {pending.map((note) => note.txHash && <TxLink key={note.commitment} hash={note.txHash} />)}
+        {looked && !choice && !onTheWay && <p className="warn">You have no approved deposit that covers this yet. Add {bnb(sumToAdd(needed))} or more below{sumToAdd(needed) === BNB.minDeposit && ", the smallest deposit the pool takes"}. It pays the invoice and the fee for sending it, and the rest stays yours.</p>}
+        {!choice && (
+          <button type="button" className={looked ? "quiet" : "btn"} onClick={look} disabled={!!task.busy}>
+            {looked ? "Check again" : "Find my funds in the pool"}
+          </button>
+        )}
         {looked && choice && (
           <>
             <p>
-              Paying from note <code>{short(choice.note.commitment)}</code> holding {bnb(choice.note.value)}.
+              Paying from the {bnb(holding(choice.note.value))} you have ready in the pool. What is left stays yours.
             </p>
-            {choice.linkedTo.length > 0 ? (
+            {linkedTo.length > 0 ? (
               <p className="warn">
-                Privacy warning: this deposit already paid {choice.linkedTo.join(", ")}. Whoever got that payment can compare
+                Privacy warning: this deposit already paid {linkedTo.join(", ")}. Whoever got that payment can compare
                 receipts with this one and learn you paid both, even if the names match. A fresh deposit avoids this.
               </p>
             ) : (
-              <p>Nothing has been paid from this deposit on this browser.</p>
+              <p>You have not paid anyone else from it on this browser.</p>
             )}
+            {!prepared && <p>First your device prepares the payment. Then you see the full cost and decide.</p>}
             {!prepared && (
               <button type="button" className="btn" onClick={prove} disabled={!!task.busy}>
                 Prepare payment
@@ -254,8 +439,8 @@ function Counter({ wallet, invoice, onPaid }: Props) {
           <>
             <p>
               {fee === undefined
-                ? "No relayer quoted a fee."
-                : `Relayer fee: ${formatEther(fee)} BNB. The relayer submits, so your wallet does not appear on chain.`}
+                ? "No relayer can send this right now. Try again in a few minutes, or send it from your wallet, which shows that you used the pool."
+                : `Total: ${cost(amount + fee)}. That is the invoice plus ${cost(fee)} for the relayer, a service that sends the payment so your wallet does not appear on chain. Once sent, it cannot be undone.`}
             </p>
             <button type="button" className="btn" onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
               Pay privately
@@ -267,7 +452,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         )}
       </section>
 
-      {looked && <Deposit wallet={wallet} after={look} />}
+      {looked && (choice ? linkedTo.length > 0 : !onTheWay) && <Deposit wallet={wallet} main={!choice} after={look} />}
       <TaskStatus task={task} />
     </>
   );

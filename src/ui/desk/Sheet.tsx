@@ -40,12 +40,14 @@ export function PayTo({ code, note }: { code: string; note: string }) {
   );
 }
 
-/** Keeps the digits and one decimal point, and takes a comma as that point. */
-export const cleanAmount = (text: string): string =>
-  text
-    .replace(",", ".")
-    .replace(/[^\d.]/g, "")
-    .replace(/(\..*)\./g, "$1");
+/**
+ * Takes a comma as the decimal point. Anything else stays as typed, so the form refuses it:
+ * a corrected "-5" or "1,000" would bill a sum nobody meant.
+ */
+export const cleanAmount = (text: string): string => {
+  const typed = text.trim();
+  return /^[1-9]\d*,\d{3}$/.test(typed) ? typed : typed.replace(/^(\d*),(\d*)$/, "$1.$2");
+};
 
 const sizeOf = (text: string) => (text.length > 11 ? "sum tiny" : text.length > 7 ? "sum small" : "sum");
 

@@ -23,8 +23,7 @@ const subscribe = (change: () => void) => {
 };
 
 const nav = [
-  ["#how", "Paying an invoice"],
-  ["#copies", "Who reads what"],
+  ["#/pay", "Pay an invoice"],
   ["#/verify", "Check a receipt"],
   ["#/docs", "Docs"],
 ] as const;
@@ -83,6 +82,9 @@ export default function App() {
   return (
     <WalletContext.Provider value={{ wallet, setWallet }}>
       <MotionConfig reducedMotion={still ? "always" : "user"}>
+        <button type="button" className="btn skip" onClick={() => document.querySelector("main")?.focus()}>
+          Skip to the page
+        </button>
         <header className="top">
           <a className="brand" href={home}>
             <img src="/mark.svg" alt="" width="26" height="26" />
@@ -119,17 +121,20 @@ export default function App() {
           </p>
           <p>
             Uses
-            <a href="https://docs.privacypools.com">
+            <a href="https://docs.privacypools.com/deployments/bnb">
               <img src="/brand/partners/privacypools-logo-dark.svg" alt="" width="30" height="30" />
               Privacy Pools v2
             </a>
           </p>
           <p>
-            <a href="#limits">Limits</a>
+            <a href="#/pay">Pay an invoice</a>
+            <a href="#/verify">Check a receipt</a>
+            <a href="#/docs?to=limits">Limits</a>
             <a href="#/docs">Docs</a>
+            <a href={`${source}/blob/main/SECURITY.md`}>Security</a>
             <a href={source}>Read the source</a>
           </p>
-          <p className="legal">Runs on BNB Chain mainnet with real funds. Not audited. Logos belong to their owners, who do not endorse this project.</p>
+          <p className="legal">Runs on BNB Chain mainnet with real funds. Logos belong to their owners, who do not endorse this project.</p>
         </footer>
       </MotionConfig>
     </WalletContext.Provider>

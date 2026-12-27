@@ -27,7 +27,7 @@ export function ReceiptCheck() {
     <section id="check" className="check">
       <div className="intro">
         <h2>Change the amount and the receipt fails</h2>
-        <p>Your accountant opens the file in a browser, with no wallet and no account. Try editing this one.</p>
+        <p>Anyone can check it, without a wallet. Try editing this one.</p>
       </div>
       <div className="bench">
         <div className="win file">
@@ -61,11 +61,8 @@ export function ReceiptCheck() {
         <div className="numbers">
           <Digits title="The number stored for this payment" value={stored} against={stored} />
           <Digits title="The number this file gives" value={given} against={stored} />
-          <p>
-            This page works out both with the pool's own hash. For a real receipt, the app then asks BNB Chain whether the pool holds that number. This sample is from a test copy.
-          </p>
           <a className="btn" href="#/verify">
-            Check a receipt of your own
+            Check a receipt
           </a>
         </div>
       </div>
