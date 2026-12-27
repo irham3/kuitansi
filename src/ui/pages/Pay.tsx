@@ -15,10 +15,10 @@ import { Deposit } from "../Deposit";
 import { Card, PublicRecord, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, cost, day, download } from "../format";
-import { wasDeclined } from "../explain";
+import { bnb, cost, day, download, holding } from "../format";
+import { neverLeft } from "../explain";
 import { keep, recall } from "../keep";
-import { forgetSent } from "../sent";
+import { forgetSent, lastSent } from "../sent";
 import { TaskStatus } from "../TaskStatus";
 import { TxLink } from "../TxLink";
 import { useLive } from "../useLive";
@@ -133,6 +133,13 @@ function paidHere(invoice: OpenInvoice): Route | null {
   return receiptKey ? routeOf(receiptKey) : null;
 }
 
+/** Whether another wallet on this browser paid the invoice, or tried to and nobody saw the outcome. */
+function byOther(invoice: OpenInvoice, address: string): "paid" | "tried" | null {
+  const others = Object.keys(localStorage).filter((key) => key.endsWith(`-${invoice.request}`) && !key.includes(address.toLowerCase()));
+  if (others.some((key) => key.startsWith("kuitansi-paid-"))) return "paid";
+  return others.some((key) => key.startsWith("kuitansi-paying-") && localStorage.getItem(key) !== "[]") ? "tried" : null;
+}
+
 /** A sum to deposit: the pool's smallest, or the need rounded up to four decimals. */
 function sumToAdd(needed: bigint): bigint {
   const unit = 10n ** 14n;
@@ -172,7 +179,7 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
           This link ran out{invoice.payment.expiresAt && ` on ${day(invoice.payment.expiresAt)}`}. Ask {invoice.from} for a new one. Funds you already put in the pool are still yours and can pay it.
         </p>
       )}
-      <Connect why={route ? "This invoice was paid from this browser. Connect the same wallet to get the receipt." : "Step 1 of 4: connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key."}>
+      <Connect why={route ? "This invoice was paid from this browser. Connect the same wallet to get the receipt." : "Step 1 of 4: connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key. If you started before, connect the same wallet to carry on. If you already paid on another device, do not pay again: this page knows only the payments made in this browser."}>
         {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setRoute} />}
       </Connect>
     </Workbench>
@@ -234,8 +241,15 @@ function Counter({ wallet, invoice, onPaid }: Props) {
     setReceipt(paid);
   };
 
+  const paidInOtherTab = (): boolean => {
+    const paid = recall(receiptKey, receiptSchema);
+    if (paid) finish(paid, routeOf(receiptKey));
+    return paid !== null;
+  };
+
   /** Looks for a payment sent before a reload or a lost connection. True when there is nothing left to pay now. */
   const settleTries = async (notes: Note[]): Promise<boolean> => {
+    if (paidInOtherTab()) return true;
     if (localStorage.getItem(triesKey) !== null && recall(triesKey, triesSchema) === null) {
       throw new Plain(`This browser's record of your last payment is damaged, so we cannot tell whether it arrived. Ask ${invoice.from} before you pay again, on a new invoice link.`);
     }
@@ -274,7 +288,8 @@ function Counter({ wallet, invoice, onPaid }: Props) {
     setLooked(true);
   };
   const look = () => task.run("Looking for your funds in the pool", readNotes);
-  const closed = receipt !== null || isExpired(invoice.payment);
+  const other = receipt ? null : byOther(invoice, wallet.address);
+  const closed = receipt !== null || other !== null || isExpired(invoice.payment);
   const first = useEffectEvent(() => {
     if (!closed || waiting) void look();
   });
@@ -308,22 +323,36 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         }
       }
       const by = viaRelayer ? "relayer" : "wallet";
+      // Another tab or another wallet may have paid since this page looked. Nothing may wait between here and the record below.
+      if (paidInOtherTab()) return;
+      if (byOther(invoice, wallet.address)) throw new Plain("Another wallet on this browser has paid this invoice, or tried to. Nothing was sent now.");
       const before = tries();
+      const from = choice!.note.commitment;
+      if (before.some((one) => Date.now() - one.at < LAPSE_MS) || (before.length > 0 && !before.some((one) => one.from === from))) {
+        setWaiting(true);
+        return;
+      }
       // Recorded before sending: a closed tab must not lose the warning, or offer to pay twice.
       keep(bookKey, recordPayment(book(), choice!.note.label, invoice.from));
-      keep(triesKey, [...before, { at: Date.now(), route: by, from: choice!.note.commitment, receipt: payerReceipt(ready, NO_HASH, invoice.memo) }] satisfies Tries);
+      keep(triesKey, [...before, { at: Date.now(), route: by, from, receipt: payerReceipt(ready, NO_HASH, invoice.memo) }] satisfies Tries);
       const forget = () => keep(triesKey, before);
       const result = await (viaRelayer ? wallet.session.relayTransfer(ready.relayOptions[0]!) : wallet.session.executeTransfer(ready.executeOptions)).catch((cause: unknown) => {
-        if (wasDeclined(cause)) {
+        if (!viaRelayer && neverLeft(cause) && !lastSent(wallet.address)) {
           forget();
           throw cause;
         }
         setWaiting(true);
-        throw new Plain("The payment was sent, but nobody confirmed it yet.", { cause });
+        throw new Plain("We could not confirm the payment yet.", { cause });
       });
-      forgetSent(wallet.address);
-      if (!result.txReceipt.status) forget();
-      finish(payerReceipt(ready, landed(result.txReceipt), invoice.memo), by);
+      if (!viaRelayer) forgetSent(wallet.address);
+      let hash: string;
+      try {
+        hash = landed(result.txReceipt);
+      } catch (cause) {
+        forget();
+        throw cause;
+      }
+      finish(payerReceipt(ready, hash, invoice.memo), by);
     });
 
   const fee = prepared ? feeOf(prepared) : undefined;
@@ -346,8 +375,20 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   if (waiting) {
     return (
       <section className="panel">
-        <h2>Payment sent, not confirmed yet</h2>
-        <p>Do not pay again. This page looks for it by itself and shows the receipt when it arrives. If it has not arrived after 3 minutes, you can pay again.</p>
+        <h2>Payment not confirmed yet</h2>
+        <p>Do not pay again. It may already be on its way. This page looks for it by itself and shows the receipt when it arrives. If it has not arrived after 3 minutes, you can pay again.</p>
+      </section>
+    );
+  }
+  if (other) {
+    return (
+      <section className="panel">
+        <h2>{other === "paid" ? "Already paid" : "Another wallet tried to pay this"}</h2>
+        <p>
+          {other === "paid"
+            ? "Another wallet on this browser paid this invoice. Switch to that wallet to get the receipt."
+            : `Another wallet on this browser tried to pay this invoice, and we did not see it arrive. Switch to that wallet to check, so you do not pay twice. If you no longer have it, ask ${invoice.from} for a new link.`}
+        </p>
       </section>
     );
   }
@@ -374,7 +415,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         {looked && choice && (
           <>
             <p>
-              Paying from the {bnb(choice.note.value)} you have ready in the pool. What is left stays yours.
+              Paying from the {bnb(holding(choice.note.value))} you have ready in the pool. What is left stays yours.
             </p>
             {linkedTo.length > 0 ? (
               <p className="warn">

@@ -11,9 +11,13 @@ export const chain = createPublicClient({ chain: bsc, transport: http(endpoints.
 export const enteredAt = (commitment: bigint): Promise<bigint> =>
   chain.readContract({ address: BNB.deployment.poolAddress, abi: COMMITMENTS_ABI, functionName: "commitments", args: [commitment] });
 
-/** The SDK returns a transaction that BNB Chain refused as if it were any other. */
-export function landed(receipt: Pick<TxReceipt, "status" | "txHash">): string {
+const ours = new Set<string>(Object.values(BNB.deployment).map((address) => address.toLowerCase()));
+
+/** The SDK returns a transaction that BNB Chain refused, or one the visitor cancelled in the wallet, as if it were any other. */
+export function landed(receipt: Pick<TxReceipt, "status" | "txHash" | "logs">): string {
   if (!receipt.status) throw new Plain("The transaction did not go through on BNB Chain. Your money did not move. Only the network fee was spent.");
+  // A cancellation is an empty transaction that takes the place of the first one.
+  if (!receipt.logs.some((log) => ours.has(log.address.toLowerCase()))) throw new Plain("This transaction was cancelled or replaced in your wallet, so nothing reached the pool. Only the network fee was spent.");
   return receipt.txHash;
 }
 

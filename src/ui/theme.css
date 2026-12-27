@@ -228,8 +228,8 @@ code, pre, .mono, .digits { font-family: var(--mono); }
 
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 36px; padding: 26px var(--pad); background: #0f1214; color: #d5dade; font-size: 15.5px; }
 footer p, footer a { display: flex; align-items: center; gap: 11px; }
-footer p { gap: 11px 24px; }
-footer a { min-width: 44px; min-height: 44px; }
+footer p { flex-wrap: wrap; gap: 11px 24px; }
+footer a { min-width: 44px; min-height: 44px; white-space: nowrap; }
 footer .legal { flex-basis: 100%; color: #b7bec6; }
 
 /* App pages: what to do on the left, the paper it is about on the desk at the right. */

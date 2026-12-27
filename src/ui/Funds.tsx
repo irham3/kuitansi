@@ -5,7 +5,7 @@ import { isAddress, toHex } from "viem";
 import { BNB } from "../pool/bnb";
 import { landed } from "../pool/chain";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../pool/relay";
-import { bnb, cost, short } from "./format";
+import { bnb, cost, holding, short } from "./format";
 import { settle } from "./sent";
 import { TaskStatus } from "./TaskStatus";
 import { TxLink } from "./TxLink";
@@ -83,15 +83,19 @@ export function Funds({ wallet, notes, tooSmall, after }: Props) {
         </label>
       )}
       {ready && (
-        <p className="empty" id="to-hint">
-          {isAddress(to) ? "Withdrawals are public. You see the fee and confirm before anything is sent." : "Enter a wallet address, then press Withdraw."}
+        <p className={to && !isAddress(to) ? "bad" : "empty"} id="to-hint" aria-live="polite">
+          {isAddress(to)
+            ? "Withdrawals are public. You see the fee and confirm before anything is sent."
+            : to
+              ? "This is not a correct wallet address. Copy it again from the wallet that should get the money."
+              : "Enter a wallet address, then press Withdraw."}
         </p>
       )}
       <ul className="rows">
         {notes.map((note) => (
           <li key={note.commitment}>
-            <span className="figure">{bnb(note.value)}</span>
-            <span>{note.status === "ACTIVE" && !canLeave(note) ? "Small change left over from a fee. Moving it costs more than it holds, so you are done here" : states[note.status]}</span>
+            <span className="figure">{bnb(holding(note.value))}</span>
+            <span>{note.status === "ACTIVE" && !canLeave(note) ? "Small change left over from a fee. Moving it costs more than it holds, so you are done here." : states[note.status]}</span>
             {note.txHash && <TxLink hash={note.txHash} />}
             {canLeave(note) && (
               <button type="button" className="btn" disabled={!isAddress(to) || !!task.busy} onClick={() => withdraw(note)}>

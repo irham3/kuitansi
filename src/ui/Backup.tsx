@@ -1,4 +1,5 @@
 import { Plain } from "../core/plain";
+import { lacksInvoices } from "./invoiceBook";
 import { download } from "./format";
 import { TaskStatus } from "./TaskStatus";
 import { useTask } from "./useTask";
@@ -23,6 +24,7 @@ export function SaveBackup({ wallet }: { wallet: Connected }) {
       <form
         action={(form) =>
           void task.run("Sealing the backup", async () => {
+            if (await lacksInvoices(wallet)) throw new Plain("You made an invoice in another tab. Load this page again, then back up, so the file holds every invoice.");
             download("kuitansi-backup.json", await wallet.session.exportAccountSealed(String(form.get("passphrase"))));
             return "Backup downloaded. Keep the passphrase somewhere else. Nobody can reset it.";
           })

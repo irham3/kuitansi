@@ -22,8 +22,8 @@ export function useTask() {
       if (!isExpected(cause)) console.error(cause);
       setError(explain(cause));
     } finally {
-      working--;
-      releaseSent();
+      // Another action may still have the wallet open.
+      if (--working === 0) releaseSent();
       setBusy("");
     }
   }

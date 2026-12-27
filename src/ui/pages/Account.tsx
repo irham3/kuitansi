@@ -7,7 +7,7 @@ import { CopyLink } from "../CopyLink";
 import { Deposit } from "../Deposit";
 import { Card } from "../desk/Card";
 import { Amount, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, clock, day, download, short } from "../format";
+import { bnb, clock, day, download, holding, short } from "../format";
 import { Funds } from "../Funds";
 import { findInvoice, payLink } from "../invoiceBook";
 import { TaskStatus } from "../TaskStatus";
@@ -36,7 +36,7 @@ function Invoices({ address, requests, paidBy }: { address: string; requests: Pa
   return (
     <section className="panel">
       <h2>Your invoices</h2>
-      {requests.length === 0 && <p className="empty">None yet on this browser. Invoices made elsewhere come back with a backup.</p>}
+      {requests.length === 0 && <p className="empty">None yet on this browser. Invoices made elsewhere come back with a backup. For the receipt of an invoice you paid, open its link again.</p>}
       <ul className="rows">
         {requests.map((request) => {
           const invoice = findInvoice(address, request.paymentId);
@@ -87,9 +87,9 @@ export default function Account() {
       sheet={
         <>
           <SheetHead title="Balance" whose="Only you see this" />
-          <SheetLine label="Waiting" note="Deposits not approved yet" plain>{account ? bnb(sum(notes, "PENDING")) : "Not read yet"}</SheetLine>
+          <SheetLine label="Waiting" note="Deposits not approved yet" plain>{account ? bnb(holding(sum(notes, "PENDING"))) : "Not read yet"}</SheetLine>
           <SheetLine label="Invoices" plain>{account ? `${open} open` : "Not read yet"}</SheetLine>
-          <Amount own="Ready to spend" value={account ? formatEther(sum(notes, "ACTIVE")) : "?"} />
+          <Amount own="Ready to spend" value={account ? formatEther(holding(sum(notes, "ACTIVE"))) : "?"} />
         </>
       }
       card={() => <Card title="What the public can look up" rows={[["Your deposits", "Shown"], ["Your withdrawals", "Shown"], ["Your balance", "Not shown", "none"], ["Your invoices", "Not shown", "none"]]} />}

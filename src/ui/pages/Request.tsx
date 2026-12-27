@@ -20,6 +20,8 @@ import { useWallet, type Connected } from "../wallet";
 import { Workbench } from "../Workbench";
 
 interface Made {
+  /** The wallet that holds its secret. */
+  owner: string;
   link: string;
   code: string;
   until?: string;
@@ -64,7 +66,7 @@ export default function Request({ code }: { code: string }) {
       await navigator.storage?.persist?.().catch((cause: unknown) => console.warn(cause));
       keepInvoice(wallet.address, request.paymentId, code);
       forgetStarted();
-      setMade({ link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });
+      setMade({ owner: wallet.address, link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });
     });
 
   const written = draft.from.trim() !== "" && /[1-9]/.test(draft.amount);
@@ -125,7 +127,7 @@ export default function Request({ code }: { code: string }) {
         </section>
       )}
       {made && <PaymentLink made={made} />}
-      {made && wallet && <SaveBackup wallet={wallet} />}
+      {made && wallet?.address === made.owner && <SaveBackup wallet={wallet} />}
     </Workbench>
   );
 }

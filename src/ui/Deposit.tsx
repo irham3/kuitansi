@@ -46,6 +46,9 @@ export function Deposit({ wallet, main, after }: { wallet: Connected; /** True w
       <p>
         Your deposit is public, and 0xbow checks it before you can spend it. That usually takes under an hour and can take 7 days. Put in more than one invoice needs, so the two sums do not match. The rest stays yours.
       </p>
+      <p>
+        This is real BNB on BNB Chain, so start with a small sum. Your wallet shows the network fee before you agree. While the deposit waits for approval you can still take it back on the Account page.
+      </p>
       <label>
         Amount in BNB, {bnb(BNB.minDeposit)} or more
         <input name="value" required inputMode="decimal" pattern="\d+(\.\d{1,18})?" title="A number such as 0.02" value={amount} onChange={(e) => setAmount(cleanAmount(e.target.value))} />

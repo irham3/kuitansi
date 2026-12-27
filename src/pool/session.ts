@@ -1,6 +1,7 @@
 import {
   type CircuitManifest,
   DEFAULT_CIRCUIT_MANIFEST,
+  InMemoryStorageService,
   PoolSessionBuilder,
   relayerInfoFromDetails,
   type PoolSession,
@@ -11,6 +12,7 @@ import { Plain } from "../core/plain";
 import { BNB } from "./bnb";
 import { derivationPayload, deriveKeys } from "./keys";
 import { parseSeeds } from "./snapshot";
+import { browserStorage } from "./storage";
 
 /** How long a service may stay silent. */
 const PATIENCE_MS = 20_000;
@@ -59,7 +61,7 @@ export async function openSession(
   );
   if (!response.ok) throw new Plain("0xbow's approval service did not answer, so your account cannot open now. Nothing was sent. Try again in a few minutes.");
   const seeds = parseSeeds(await response.json());
-  return PoolSessionBuilder.create({
+  return PoolSessionBuilder.fromConfig({
     chainId: BNB.chainId,
     rpcUrl: endpoints.rpcUrl,
     ownerAddress: owner,
@@ -71,7 +73,8 @@ export async function openSession(
     aspUrl: endpoints.aspUrl,
     relayers: options.relayers,
     walletInteractor: { type: "viem", walletClient },
-    persistentStorage: { type: typeof window === "undefined" ? "memory" : "local", prefix: `kuitansi-${owner.toLowerCase()}` },
     ...circuits,
-  });
+  })
+    .withStorageService(typeof window === "undefined" ? new InMemoryStorageService() : browserStorage(owner))
+    .create();
 }
