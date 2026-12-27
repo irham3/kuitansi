@@ -131,9 +131,10 @@ export default function App() {
             <a href="#/verify">Check a receipt</a>
             <a href="#/docs?to=limits">Limits</a>
             <a href="#/docs">Docs</a>
+            <a href={`${source}/blob/main/SECURITY.md`}>Security</a>
             <a href={source}>Read the source</a>
           </p>
-          <p className="legal">Runs on BNB Chain mainnet with real funds. Not audited. Logos belong to their owners, who do not endorse this project.</p>
+          <p className="legal">Runs on BNB Chain mainnet with real funds. Logos belong to their owners, who do not endorse this project.</p>
         </footer>
       </MotionConfig>
     </WalletContext.Provider>

@@ -23,7 +23,7 @@ Paying needs a deposit of at least 0.02 BNB in the pool, and approval can take u
 
 To find your invoices and balance again, open [Account](https://kuitansi-app.pages.dev/#/account) and connect the same wallet. A deposit that is still waiting can be taken back there.
 
-> The site runs on BNB Chain mainnet with real funds. The code is not audited, and nobody has made a mainnet payment with it yet.
+> The site runs on BNB Chain mainnet with real funds, through 0xbow's [published contracts](#contracts). Every payment step is run against those contracts on a fork of mainnet, and the first mainnet payment is still to come. See [Security](SECURITY.md).
 
 ![The receipt page after a forged sample: the amount gives another number than the one in the file, so the stamp says Not proven](docs/check.jpg)
 
