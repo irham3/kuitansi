@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { explain } from "./explain";
+import { releaseSent } from "./sent";
 
 let working = 0;
 /** True while any action on the page runs. */
@@ -22,6 +23,7 @@ export function useTask() {
       setError(explain(cause));
     } finally {
       working--;
+      releaseSent();
       setBusy("");
     }
   }

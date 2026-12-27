@@ -1,3 +1,4 @@
+import { Plain } from "../core/plain";
 import { download } from "./format";
 import { TaskStatus } from "./TaskStatus";
 import { useTask } from "./useTask";
@@ -9,7 +10,7 @@ async function readBackup(file: File): Promise<Sealed> {
   try {
     return JSON.parse(await file.text()) as Sealed;
   } catch {
-    throw new Error("This file is not a Kuitansi backup.");
+    throw new Plain("This file is not a Kuitansi backup.");
   }
 }
 
@@ -45,7 +46,10 @@ export function RestoreBackup({ wallet, after }: { wallet: Connected; after: () 
   const restore = (form: FormData) =>
     task.run("Restoring", async () => {
       const sealed = await readBackup(form.get("file") as File);
-      await wallet.session.importAccountSealed(sealed, String(form.get("passphrase")));
+      await wallet.session.importAccountSealed(sealed, String(form.get("passphrase"))).catch((cause: unknown) => {
+        if (cause instanceof Error && /at-rest decryption failed/i.test(cause.message)) throw cause;
+        throw new Plain("This backup could not be restored. Check that it is a Kuitansi backup made with this wallet. Nothing here was changed.", { cause });
+      });
       void after();
       return "Backup restored.";
     });

@@ -1,10 +1,13 @@
 import { parsePaymentRequest, type Note, type PaymentRequest, type PrepareTransferResult } from "@0xbow/privacy-pools-v2-sdk";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { formatEther } from "viem";
+import { z } from "zod";
+import { Plain } from "../../core/plain";
 import { decodeDraft, decodeInvoice, isExpired, type Invoice } from "../../core/invoice";
 import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../core/lineage";
 import { receiptSchema, type Receipt } from "../../core/receipt";
 import { BNB, isBnb } from "../../pool/bnb";
+import { enteredAt, landed } from "../../pool/chain";
 import { payerReceipt } from "../../pool/receipt";
 import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
@@ -13,6 +16,9 @@ import { Card, PublicRecord, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
 import { bnb, day, download } from "../format";
+import { wasDeclined } from "../explain";
+import { keep, recall } from "../keep";
+import { forgetSent } from "../sent";
 import { TaskStatus } from "../TaskStatus";
 import { TxLink } from "../TxLink";
 import { useLive } from "../useLive";
@@ -167,6 +173,13 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
   );
 }
 
+const triesSchema = z.array(z.object({ at: z.number(), route: z.enum(["relayer", "wallet"]), receipt: receiptSchema }));
+type Tries = z.infer<typeof triesSchema>;
+/** Stands in a receipt until the transaction is known. */
+const NO_HASH = "0x0";
+/** A relayer's quote lasts about a minute. A payment that is not there after this long will not come. */
+const LAPSE_MS = 180_000;
+
 function feeOf(prepared: PrepareTransferResult): bigint | undefined {
   const fee = prepared.relayOptions[0]?.selectedQuote.quote.feeCommitment.feeAmount;
   return fee === undefined ? undefined : BigInt(fee);
@@ -188,20 +201,53 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const [prepared, setPrepared] = useState<PrepareTransferResult | null>(null);
   // Kept in this browser, so a reload does not lose the receipt or offer to pay again.
   const receiptKey = receiptKeyOf(wallet.address, invoice);
-  const [receipt, setReceipt] = useState<Receipt | null>(() => {
-    const saved = localStorage.getItem(receiptKey);
-    return saved ? (receiptSchema.safeParse(JSON.parse(saved)).data ?? null) : null;
-  });
+  const [receipt, setReceipt] = useState<Receipt | null>(() => recall(receiptKey, receiptSchema));
+  // Every payment that was sent and whose outcome this browser never saw.
+  const triesKey = receiptKey.replace("kuitansi-paid-", "kuitansi-paying-");
+  const tries = () => recall(triesKey, triesSchema) ?? [];
+  const [waiting, setWaiting] = useState(() => receipt === null && tries().length > 0);
+  const [lapsed, setLapsed] = useState(false);
   const [route, setRoute] = useState<Route>("unknown");
   useEffect(() => {
     if (receipt) onPaid(route);
   }, [receipt, route, onPaid]);
-  const book = (): LineageBook => JSON.parse(localStorage.getItem(bookKey) ?? "{}") as LineageBook;
+  const book = (): LineageBook => recall(bookKey, z.record(z.string(), z.array(z.string()))) ?? {};
   const amount = BigInt(invoice.payment.amount);
+
+  const finish = (paid: Receipt, by: Route) => {
+    try {
+      keep(receiptKey, paid);
+      localStorage.removeItem(triesKey);
+    } catch (cause) {
+      // The payment is made. The receipt can still be downloaded from this page.
+      console.error(cause);
+    }
+    setWaiting(false);
+    setRoute(by);
+    setReceipt(paid);
+  };
+
+  /** Looks for a payment sent before a reload or a lost connection. True when there is nothing left to pay now. */
+  const settleTries = async (notes: Note[]): Promise<boolean> => {
+    const made = tries();
+    for (const { receipt: paid, route } of made) {
+      const at = await enteredAt(BigInt(paid.note.commitment));
+      if (at === 0n) continue;
+      // The change of the same transaction entered the pool in the same second.
+      const change = notes.find((n) => n.txHash && BigInt(n.label) === BigInt(paid.note.label) && n.createdAtBlock !== null && BigInt(n.createdAtBlock) === at);
+      finish({ ...paid, payment: { ...paid.payment, txHash: change?.txHash ?? paid.payment.txHash } }, route);
+      return true;
+    }
+    const recent = made.some((one) => Date.now() - one.at < LAPSE_MS);
+    setWaiting(recent);
+    setLapsed(made.length > 0 && !recent);
+    return recent;
+  };
 
   const readNotes = async () => {
     await wallet.session.discoverNotes();
     const notes = (await wallet.session.exportAccount()).notes.filter((n) => isBnb(n.tokenId));
+    if (await settleTries(notes)) return;
     setPending(notes.filter((n) => n.status === "PENDING"));
     // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
     const fee = await estimateFee("transfer", amount).catch(() => 0n);
@@ -214,11 +260,12 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const look = () => task.run("Looking for your funds in the pool", readNotes);
   const closed = receipt !== null || isExpired(invoice.payment);
   const first = useEffectEvent(() => {
-    if (!closed) void look();
+    if (!closed || waiting) void look();
   });
   useEffect(() => first(), []);
   // A waiting deposit turns spendable without a click.
-  useLive(readNotes, !closed && pending.length > 0 && !choice);
+  useLive(readNotes, !closed && !waiting && pending.length > 0 && !choice);
+  useLive(readNotes, receipt === null && waiting, 4_000);
 
   const prepare = () =>
     wallet.session.prepareFulfillPaymentRequest({
@@ -244,15 +291,23 @@ function Counter({ wallet, invoice, onPaid }: Props) {
           return "The relayer's fee went up while you waited. Check the new fee, then press Pay privately again.";
         }
       }
-      // Recorded before sending: a failed confirmation must not lose the warning.
-      localStorage.setItem(bookKey, JSON.stringify(recordPayment(book(), choice!.note.label, invoice.from)));
-      const result = viaRelayer
-        ? await wallet.session.relayTransfer(ready.relayOptions[0]!)
-        : await wallet.session.executeTransfer(ready.executeOptions);
-      const paid = payerReceipt(ready, result.txReceipt.txHash, invoice.memo);
-      localStorage.setItem(receiptKey, JSON.stringify(paid));
-      setRoute(viaRelayer ? "relayer" : "wallet");
-      setReceipt(paid);
+      const by = viaRelayer ? "relayer" : "wallet";
+      const before = tries();
+      // Recorded before sending: a closed tab must not lose the warning, or offer to pay twice.
+      keep(bookKey, recordPayment(book(), choice!.note.label, invoice.from));
+      keep(triesKey, [...before, { at: Date.now(), route: by, receipt: payerReceipt(ready, NO_HASH, invoice.memo) }] satisfies Tries);
+      const forget = () => keep(triesKey, before);
+      const result = await (viaRelayer ? wallet.session.relayTransfer(ready.relayOptions[0]!) : wallet.session.executeTransfer(ready.executeOptions)).catch((cause: unknown) => {
+        if (wasDeclined(cause)) {
+          forget();
+          throw cause;
+        }
+        setWaiting(true);
+        throw new Plain("The payment was sent, but nobody confirmed it yet.", { cause });
+      });
+      forgetSent(wallet.address);
+      if (!result.txReceipt.status) forget();
+      finish(payerReceipt(ready, landed(result.txReceipt), invoice.memo), by);
     });
 
   const fee = prepared ? feeOf(prepared) : undefined;
@@ -265,8 +320,16 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         <h2>Paid</h2>
         <p>Keep the receipt. It proves this one payment and nothing else you have done.</p>
         <button type="button" className="btn" onClick={() => download("kuitansi-receipt.json", receipt)}>Download receipt</button>
-        <TxLink hash={receipt.payment.txHash} />
+        {receipt.payment.txHash !== NO_HASH && <TxLink hash={receipt.payment.txHash} />}
         <a href="#/account">See what is left in the pool</a>
+      </section>
+    );
+  }
+  if (waiting) {
+    return (
+      <section className="panel">
+        <h2>Payment sent, not confirmed yet</h2>
+        <p>Do not pay again. This page looks for it by itself and shows the receipt when it arrives. If it has not arrived after 3 minutes, you can pay again.</p>
       </section>
     );
   }
@@ -275,6 +338,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   return (
     <>
       <section className="panel">
+        {lapsed && <p className="warn">Your last payment did not arrive, and its money is still yours. You can pay again.</p>}
         {pending.length > 0 && (
           <p className="warn">
             {pending.length} {pending.length === 1 ? "deposit is" : "deposits are"} waiting for approval. The pool's compliance check usually takes under an hour and can take up

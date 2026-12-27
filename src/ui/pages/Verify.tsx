@@ -1,12 +1,12 @@
+import { Plain } from "../../core/plain";
 import type { PaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
-import { createPublicClient, formatEther, http } from "viem";
-import { bsc } from "viem/chains";
+import { formatEther } from "viem";
 import { decodeInvoice } from "../../core/invoice";
 import { commitmentOf, receiptSchema, verifyReceipt, type Receipt, type Verdict } from "../../core/receipt";
 import { sampleReceipt } from "../../core/sample";
-import { BNB, COMMITMENTS_ABI } from "../../pool/bnb";
-import { endpoints } from "../../pool/config";
+import { BNB } from "../../pool/bnb";
+import { enteredAt } from "../../pool/chain";
 import { Card, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, SheetHead, SheetLine } from "../desk/Sheet";
@@ -21,10 +21,9 @@ async function check(receiptText: string, invoiceLink: string) {
   try {
     receipt = receiptSchema.parse(JSON.parse(receiptText));
   } catch {
-    throw new Error("This file is not a Kuitansi receipt.");
+    throw new Plain("This file is not a Kuitansi receipt.");
   }
   const hasher = await PoseidonHashService.create();
-  const client = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
   const invoice = invoiceLink ? decodeInvoice(invoiceLink) : undefined;
   const billed = invoice && (parsePaymentRequest(invoice.request) as PaymentRequest);
   const verdict = await verifyReceipt(
@@ -35,8 +34,8 @@ async function check(receiptText: string, invoiceLink: string) {
       tokenId: BNB.native,
       hash: (inputs) => hasher.hash(inputs),
       commitmentTimestamp: (commitment) =>
-        client.readContract({ address: BNB.deployment.poolAddress, abi: COMMITMENTS_ABI, functionName: "commitments", args: [commitment] }).catch((cause: unknown) => {
-          throw new Error("BNB Chain did not answer, so nothing was proven. Check your connection and try again.", { cause });
+        enteredAt(commitment).catch((cause: unknown) => {
+          throw new Plain("BNB Chain did not answer, so nothing was proven. Check your connection and try again.", { cause });
         }),
     },
     billed,

@@ -1,3 +1,4 @@
+import { Plain } from "../core/plain";
 import type { Address } from "viem";
 import { BNB } from "./bnb";
 
@@ -8,11 +9,12 @@ const NOBODY = "0x000000000000000000000000000000000000dEaD";
 /** What the relayer would charge now, without committing to anything. */
 export async function estimateFee(operation: Operation, amount: bigint): Promise<bigint> {
   const response = await fetch(`${BNB.relayerUrl}/v1/quote/evm/${BNB.chainId}/${operation}`, {
+    signal: AbortSignal.timeout(20_000),
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ asset: BNB.native satisfies Address, commit: false, inputs: 1, ...(operation === "receive" && { recipient: NOBODY, extraGas: false, amount: amount.toString() }) }),
   });
-  if (!response.ok) throw new Error(`The relayer did not quote a fee (HTTP ${response.status}). Try again in a minute.`);
+  if (!response.ok) throw new Plain("The relayer did not name a fee. Nothing was sent. Try again in a minute.");
   const { feeAmount } = (await response.json()) as { feeAmount: string };
   return BigInt(feeAmount);
 }
@@ -22,9 +24,9 @@ export const withMargin = (fee: bigint): bigint => (fee * 6n) / 5n;
 
 /** The relayer takes its fee on top of the amount, so a whole note can never leave. */
 export function withdrawable(value: bigint, fee: bigint): bigint {
-  if (fee < value && fee * 5n > value) throw new Error("The relayer asks for more than a fifth of this note. Nothing was sent. Try again later.");
+  if (fee < value && fee * 5n > value) throw new Plain("The relayer asks for more than a fifth of this sum. Nothing was sent. Try again later.");
   const amount = value - withMargin(fee);
-  if (amount <= 0n) throw new Error("This note is smaller than the relayer's fee, so it cannot be withdrawn on its own.");
+  if (amount <= 0n) throw new Plain("This sum is smaller than the relayer's fee, so it cannot leave on its own.");
   return amount;
 }
 
@@ -46,6 +48,6 @@ export const isFresh = (option: Quoted, now = Date.now()): boolean => option.sel
 export async function freshOption<T extends Quoted>(prepare: () => Promise<T | undefined>): Promise<T> {
   let option = await prepare();
   if (option && !isFresh(option)) option = await prepare();
-  if (!option) throw new Error("No relayer can take this right now. Try again in a minute.");
+  if (!option) throw new Plain("No relayer can take this right now. Nothing was sent. Try again in a minute.");
   return option;
 }

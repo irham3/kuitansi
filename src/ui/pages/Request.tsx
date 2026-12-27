@@ -1,3 +1,4 @@
+import { Plain } from "../../core/plain";
 import { serializePaymentRequest } from "@0xbow/privacy-pools-v2-sdk";
 import { useState } from "react";
 import { parseEther, toHex } from "viem";
@@ -12,7 +13,7 @@ import { ends } from "../desk/example";
 import { AmountInput, PayTo, SheetHead, SheetRow } from "../desk/Sheet";
 import { day } from "../format";
 import { keepInvoice, payLink } from "../invoiceBook";
-import { forgetStarted, startedInvoice } from "../startedInvoice";
+import { forgetStarted, startedInvoice, startInvoice } from "../startedInvoice";
 import { TaskStatus } from "../TaskStatus";
 import { useTask } from "../useTask";
 import { useWallet, type Connected } from "../wallet";
@@ -46,16 +47,21 @@ export default function Request({ code }: { code: string }) {
   const [made, setMade] = useState<Made | null>(null);
 
   const write = (change: Partial<typeof blank>) => {
-    setDraft({ ...draft, ...change });
+    const next = { ...draft, ...change };
+    setDraft(next);
+    // A reload keeps what was typed.
+    startInvoice(next);
     setMade(null);
   };
 
   const createInvoice = (wallet: Connected) =>
     task.run("Making the invoice", async () => {
       const amount = parseEther(draft.amount);
-      if (amount === 0n) throw new Error("The amount must be more than zero.");
+      if (amount === 0n) throw new Plain("The amount must be more than zero.");
       const request = await wallet.session.generatePaymentRequest({ amount: toHex(amount), tokenId: BNB.native });
       const code = encodeInvoice({ v: 1, from: draft.from, memo: draft.job, request: serializePaymentRequest(request) });
+      // Asks the browser not to clear this site when space runs low. The secret of the invoice is only here.
+      await navigator.storage?.persist?.().catch((cause: unknown) => console.warn(cause));
       keepInvoice(wallet.address, request.paymentId, code);
       forgetStarted();
       setMade({ link: payLink(code), code: ends(request.noteAddressHashes[0] ?? "0x0"), until: request.expiresAt });

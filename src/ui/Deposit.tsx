@@ -1,8 +1,11 @@
+import { Plain } from "../core/plain";
 import { useState } from "react";
 import { parseEther, toHex } from "viem";
 import { BNB } from "../pool/bnb";
+import { chain } from "../pool/chain";
 import { cleanAmount } from "./desk/Sheet";
 import { bnb } from "./format";
+import { settle } from "./sent";
 import { TaskStatus } from "./TaskStatus";
 import { TxLink } from "./TxLink";
 import { useTask } from "./useTask";
@@ -16,8 +19,10 @@ export function Deposit({ wallet, after }: { wallet: Connected; after: () => Pro
   const deposit = (form: HTMLFormElement) =>
     task.run("Waiting for your wallet, then for BNB Chain", async () => {
       const value = parseEther(amount);
-      if (value < BNB.minDeposit) throw new Error(`The pool takes ${bnb(BNB.minDeposit)} or more at a time.`);
-      const { txHash } = await wallet.session.deposit({ tokenId: BNB.native, value: toHex(value) });
+      if (value < BNB.minDeposit) throw new Plain(`The pool takes ${bnb(BNB.minDeposit)} or more at a time.`);
+      const holds = await chain.getBalance({ address: wallet.address });
+      if (holds <= value) throw new Plain(`This wallet holds ${bnb(holds)}. It needs ${bnb(value)} and a little more for the network fee. Nothing was sent.`);
+      const txHash = settle(wallet.address, await wallet.session.deposit({ tokenId: BNB.native, value: toHex(value) }));
       setAmount("");
       // Clears the mark that says a required field is empty.
       form.reset();
@@ -49,7 +54,6 @@ export function Deposit({ wallet, after }: { wallet: Connected; after: () => Pro
         Deposit
       </button>
       <TaskStatus task={task} />
-      {task.error && <p className="aside">Not sure it failed? Look at your wallet's activity before you deposit again.</p>}
     </form>
   );
 }

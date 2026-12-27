@@ -1,3 +1,4 @@
+import { Plain } from "./plain";
 import { z } from "zod";
 
 const words = { from: z.string().trim().min(1).max(60), memo: z.string().max(200) };
@@ -30,7 +31,7 @@ function unpack<T>(schema: z.ZodType<T>, text: string): T {
     const json = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
     return schema.parse(JSON.parse(json));
   } catch {
-    throw new Error("This invoice link is damaged or incomplete.");
+    throw new Plain("This invoice link is damaged or incomplete.");
   }
 }
 

@@ -1,9 +1,12 @@
+import { Plain } from "../core/plain";
 import type { Note } from "@0xbow/privacy-pools-v2-sdk";
 import { useState } from "react";
 import { isAddress, toHex } from "viem";
 import { BNB } from "../pool/bnb";
+import { landed } from "../pool/chain";
 import { estimateFee, freshOption, withdrawable, withinAgreed } from "../pool/relay";
 import { bnb, short } from "./format";
+import { settle } from "./sent";
 import { TaskStatus } from "./TaskStatus";
 import { TxLink } from "./TxLink";
 import { useTask } from "./useTask";
@@ -43,8 +46,11 @@ export function Funds({ wallet, notes, after }: Props) {
         });
         return relayerOptions[0];
       });
-      if (!withinAgreed(option, fee)) throw new Error("The relayer raised its fee. Nothing was sent. Press Withdraw to see the new fee.");
-      const { txHash } = await wallet.session.relayWithdraw(option);
+      if (!withinAgreed(option, fee)) throw new Plain("The relayer raised its fee. Nothing was sent. Press Withdraw to see the new fee.");
+      const receipt = await wallet.session.relayWithdraw(option).catch((cause: unknown) => {
+        throw new Plain("We could not confirm the withdrawal. It may still arrive. Wait a minute and press Check again. If the sum is still listed, you can withdraw it again. The pool never pays the same sum twice.", { cause });
+      });
+      const txHash = landed(receipt);
       void after();
       return (
         <>
@@ -56,7 +62,7 @@ export function Funds({ wallet, notes, after }: Props) {
   const takeBack = (note: Note) =>
     task.run("Proving the deposit is yours, then waiting for your wallet", async () => {
       if (!confirm(`Take ${bnb(note.value)} back to ${wallet.address}? Anyone can see this, and you pay the network fee.`)) return "Nothing was sent.";
-      const { txHash } = await wallet.session.rageQuit({ commitment: note.commitment });
+      const txHash = settle(wallet.address, await wallet.session.rageQuit({ commitment: note.commitment }));
       void after();
       return (
         <>

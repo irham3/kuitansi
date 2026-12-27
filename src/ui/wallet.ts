@@ -1,10 +1,13 @@
+import { Plain } from "../core/plain";
 import type { PoolSession } from "@0xbow/privacy-pools-v2-sdk";
 import { createContext, useContext, type Dispatch, type SetStateAction } from "react";
-import { createPublicClient, createWalletClient, custom, http, UserRejectedRequestError, type Account, type Chain, type EIP1193Provider, type Transport, type WalletClient } from "viem";
+import { createWalletClient, custom, http, UserRejectedRequestError, type Account, type Chain, type EIP1193Provider, type Transport, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
+import { chain } from "../pool/chain";
 import { endpoints } from "../pool/config";
 import { WRONG_NETWORK } from "./explain";
+import { forgetSent, rememberAsked, rememberHash } from "./sent";
 
 declare global {
   interface Window {
@@ -30,10 +33,10 @@ async function moveToBnbChain(provider: WalletClient): Promise<void> {
       return provider.addChain({ chain: bsc });
     });
   } catch (cause) {
-    throw new Error(WRONG_NETWORK, { cause });
+    throw new Plain(WRONG_NETWORK, { cause });
   }
   // Some wallets add a network without moving to it.
-  if ((await provider.getChainId()) !== bsc.id) throw new Error(WRONG_NETWORK);
+  if ((await provider.getChainId()) !== bsc.id) throw new Plain(WRONG_NETWORK);
 }
 
 export async function walletClient(): Promise<WalletClient<Transport, Chain, Account>> {
@@ -42,16 +45,24 @@ export async function walletClient(): Promise<WalletClient<Transport, Chain, Acc
     const account = privateKeyToAccount(import.meta.env.VITE_DEV_KEY as `0x${string}`);
     return createWalletClient({ account, chain: bsc, transport: http(endpoints.rpcUrl) });
   }
-  if (!window.ethereum) throw new Error("No wallet found. Install a browser wallet that supports BNB Chain.");
+  if (!window.ethereum) throw new Plain("No wallet found. Install a browser wallet that supports BNB Chain.");
   const provider = createWalletClient({ chain: bsc, transport: custom(window.ethereum) });
   const [address] = await provider.requestAddresses();
-  if (!address) throw new Error("The wallet shared no account.");
+  if (!address) throw new Plain("The wallet shared no account.");
   if ((await provider.getChainId()) !== bsc.id) await moveToBnbChain(provider);
-  return createWalletClient({ account: address, chain: bsc, transport: custom(window.ethereum) }) as unknown as WalletClient<
-    Transport,
-    Chain,
-    Account
-  >;
+  const client = createWalletClient({ account: address, chain: bsc, transport: custom(window.ethereum) });
+  const sendTransaction = async (transaction: Parameters<typeof client.sendTransaction>[0]) => {
+    rememberAsked(address, await chain.getTransactionCount({ address }));
+    try {
+      const hash = await client.sendTransaction(transaction);
+      rememberHash(address, hash);
+      return hash;
+    } catch (cause) {
+      forgetSent(address);
+      throw cause;
+    }
+  };
+  return { ...client, sendTransaction } as unknown as WalletClient<Transport, Chain, Account>;
 }
 
 export async function connect(): Promise<Connected> {
@@ -61,10 +72,9 @@ export async function connect(): Promise<Connected> {
   const { absentRelayer, fetchRelayer, openSession } = await import("../pool/session");
   const relayer = await fetchRelayer().catch(() => null);
   const session = await openSession(client, address, endpoints, { relayers: [relayer ?? absentRelayer] });
-  const chain = createPublicClient({ chain: bsc, transport: http(endpoints.rpcUrl) });
   const [registered, gas] = await Promise.all([session.isKeystoreRegistered(), chain.getBalance({ address }).catch(() => null)]);
   // The visitor may have picked another account while this one was opening.
-  if (!import.meta.env.DEV && !(await isCurrent(address))) throw new Error("The account in your wallet changed. Connect again.");
+  if (!import.meta.env.DEV && !(await isCurrent(address))) throw new Plain("The account in your wallet changed. Connect again.");
   return { address, session, registered, gas, relayer: relayer !== null };
 }
 
@@ -80,7 +90,7 @@ export function onOtherAccount(address: string, leave: () => void): () => void {
   };
   window.ethereum?.on("accountsChanged", changed);
   // The account may have changed before anyone listened.
-  window.ethereum?.request({ method: "eth_accounts" }).then(changed, () => {});
+  window.ethereum?.request({ method: "eth_accounts" }).then(changed, (cause: unknown) => console.warn("The wallet did not name its account", cause));
   return () => window.ethereum?.removeListener("accountsChanged", changed);
 }
 

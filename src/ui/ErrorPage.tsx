@@ -13,7 +13,7 @@ export class ErrorPage extends Component<{ children: ReactNode }, { failed: bool
     return (
       <div className="broken">
         <h1>This page did not open</h1>
-        <p>Check your connection and load it again. No payment was sent from this screen.</p>
+        <p>Check your connection and load it again. If you were paying, the page checks what was already sent before it lets you pay again.</p>
         <button type="button" className="btn" onClick={() => location.reload()}>
           Load again
         </button>

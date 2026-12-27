@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import type { Outcome } from "../pool/chain";
+import { Confirming } from "./Confirming";
+import { settle, useUnsettled } from "./sent";
 import { TaskStatus } from "./TaskStatus";
 import { useTask } from "./useTask";
 import { connect, useWallet, type Connected } from "./wallet";
@@ -7,10 +10,23 @@ import { connect, useWallet, type Connected } from "./wallet";
 export function Connect({ why, children }: { why: string; children: (wallet: Connected) => ReactNode }) {
   const { wallet, setWallet } = useWallet();
   const task = useTask();
+  const waiting = useUnsettled(wallet?.address);
+  const [refused, setRefused] = useState(false);
+
+  if (wallet && waiting) {
+    const carryOn = async (outcome: Outcome) => {
+      setRefused(outcome === "refused");
+      const registered = await wallet.session.isKeystoreRegistered();
+      setWallet((now) => (now?.session === wallet.session ? { ...now, registered } : now));
+    };
+    return <Confirming key={waiting} address={wallet.address} after={carryOn} />;
+  }
+  const failed = refused && <p className="warn">Your last transaction did not go through on BNB Chain. Your money did not move, apart from the network fee. You can try again.</p>;
 
   if (wallet?.registered)
     return (
       <>
+        {failed}
         {!wallet.relayer && <p className="warn">0xbow's relayer did not answer. You can deposit and read your balance now. Paying and withdrawing privately need the relayer, so try those later.</p>}
         {children(wallet)}
       </>
@@ -19,12 +35,13 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
   const open = () => task.run("Waiting for your wallet", async () => setWallet(await connect()));
   const register = (wallet: Connected) =>
     task.run("Registering on BNB Chain", async () => {
-      await wallet.session.registerKeystore();
+      for (const receipt of await wallet.session.registerKeystore()) settle(wallet.address, receipt);
       setWallet((now) => (now?.session === wallet.session ? { ...now, registered: true } : now));
     });
 
   return (
     <div className="connect">
+      {failed}
       {!window.ethereum && !import.meta.env.DEV ? (
         <NoWallet />
       ) : !wallet ? (
