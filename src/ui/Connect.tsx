@@ -8,7 +8,13 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
   const { wallet, setWallet } = useWallet();
   const task = useTask();
 
-  if (wallet?.registered) return children(wallet);
+  if (wallet?.registered)
+    return (
+      <>
+        {!wallet.relayer && <p className="warn">0xbow's relayer did not answer. You can deposit and read your balance now. Paying and withdrawing privately need the relayer, so try those later.</p>}
+        {children(wallet)}
+      </>
+    );
 
   const open = () => task.run("Waiting for your wallet", async () => setWallet(await connect()));
   const register = (wallet: Connected) =>
@@ -41,7 +47,7 @@ export function Connect({ why, children }: { why: string; children: (wallet: Con
       ) : (
         <>
           <h2>Register this wallet once</h2>
-          <p>The pool needs it before anyone can pay you privately. You pay only the network fee.</p>
+          <p>The pool needs it before anyone can pay you privately. Your wallet asks for two approvals. You pay only the network fee.</p>
           <button type="button" className="btn" onClick={() => register(wallet)} disabled={!!task.busy}>
             Register wallet
           </button>

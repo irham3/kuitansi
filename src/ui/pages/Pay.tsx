@@ -1,18 +1,20 @@
 import { parsePaymentRequest, type Note, type PaymentRequest, type PrepareTransferResult } from "@0xbow/privacy-pools-v2-sdk";
 import { useEffect, useMemo, useState } from "react";
-import { formatEther, parseEther, toHex } from "viem";
-import { decodeInvoice, type Invoice } from "../../core/invoice";
+import { formatEther } from "viem";
+import { decodeInvoice, isExpired, type Invoice } from "../../core/invoice";
 import { chooseNote, recordPayment, type Choice, type LineageBook } from "../../core/lineage";
 import { receiptSchema, type Receipt } from "../../core/receipt";
-import { BNB, isBnb } from "../../pool/bnb";
+import { isBnb } from "../../pool/bnb";
 import { payerReceipt } from "../../pool/receipt";
 import { estimateFee, freshOption, isFresh, withinAgreed, withMargin } from "../../pool/relay";
 import { Connect } from "../Connect";
+import { Deposit } from "../Deposit";
 import { Card, PublicRecord, type CardRow } from "../desk/Card";
 import { ends } from "../desk/example";
 import { Amount, PayTo, SheetHead, SheetLine } from "../desk/Sheet";
-import { bnb, download, short } from "../format";
+import { bnb, day, download, short } from "../format";
 import { TaskStatus } from "../TaskStatus";
+import { TxLink } from "../TxLink";
 import { useTask } from "../useTask";
 import type { Connected } from "../wallet";
 import { Workbench } from "../Workbench";
@@ -82,6 +84,7 @@ const paidInk = { text: "PAID" };
 
 function Bill({ invoice }: { invoice: OpenInvoice }) {
   const [route, setRoute] = useState<Route | null>(null);
+  const expired = isExpired(invoice.payment);
   return (
     <Workbench
       head={
@@ -90,6 +93,7 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
             Pay {invoice.from} <span className="figure">{bnb(invoice.payment.amount)}</span>
           </h1>
           {invoice.memo && <p>{invoice.memo}</p>}
+          {invoice.payment.expiresAt && !expired && <p>Payable until {day(invoice.payment.expiresAt)}.</p>}
         </>
       }
       ink={route && paidInk}
@@ -105,6 +109,11 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
       }
       card={(landed) => (landed && route ? <Card title="What the public can look up" rows={paidRows(route)} /> : <PublicRecord paid={false} />)}
     >
+      {expired && !route && (
+        <p className="warn">
+          This link ran out{invoice.payment.expiresAt && ` on ${day(invoice.payment.expiresAt)}`}. Ask {invoice.from} for a new one. Funds you already put in the pool are still yours and can pay it.
+        </p>
+      )}
       <Connect why="Connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key.">
         {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setRoute} />}
       </Connect>
@@ -129,6 +138,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const [choice, setChoice] = useState<Choice<Note> | null>(null);
   const [pending, setPending] = useState<Note[]>([]);
   const [looked, setLooked] = useState(false);
+  const [needed, setNeeded] = useState(0n);
   const [prepared, setPrepared] = useState<PrepareTransferResult | null>(null);
   // Kept in this browser, so a reload does not lose the receipt or offer to pay again.
   const receiptKey = `kuitansi-paid-${wallet.address.toLowerCase()}-${invoice.request}`;
@@ -150,7 +160,9 @@ function Counter({ wallet, invoice, onPaid }: Props) {
       setPending(notes.filter((n) => n.status === "PENDING"));
       // The relayer's fee comes on top of the invoice. Without a quote, only the wallet can send.
       const fee = await estimateFee("transfer", amount).catch(() => 0n);
-      setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, amount + withMargin(fee), book()));
+      const total = amount + withMargin(fee);
+      setNeeded(total);
+      setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, total, book()));
       setPrepared(null);
       setLooked(true);
     });
@@ -198,12 +210,12 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         <h2>Paid</h2>
         <p>Keep the receipt. It proves this one payment and nothing else you have done.</p>
         <button type="button" className="btn" onClick={() => download("kuitansi-receipt.json", receipt)}>Download receipt</button>
-        <a href={`${BNB.explorer}/tx/${receipt.payment.txHash}`} target="_blank" rel="noreferrer">
-          See the transaction
-        </a>
+        <TxLink hash={receipt.payment.txHash} />
+        <a href="#/account">See what is left in the pool</a>
       </section>
     );
   }
+  if (isExpired(invoice.payment)) return <a href="#/account">See your funds in the pool</a>;
 
   return (
     <>
@@ -214,10 +226,10 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         {pending.length > 0 && (
           <p className="warn">
             {pending.length} {pending.length === 1 ? "deposit is" : "deposits are"} waiting for approval. The pool's compliance check usually takes under an hour and can take up
-            to 7 days.
+            to 7 days. You can close this page and come back with the same wallet.
           </p>
         )}
-        {looked && !choice && <p className="warn">No approved deposit covers this amount yet. Add funds below.</p>}
+        {looked && !choice && <p className="warn">No approved deposit covers this yet. With room for the relayer's fee it takes one of {bnb(needed)} or more.</p>}
         {looked && choice && (
           <>
             <p>
@@ -255,30 +267,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         )}
       </section>
 
-      {looked && (
-        <form
-          className="panel"
-          action={(form) =>
-            void task.run("Depositing", async () => {
-              await wallet.session.deposit({ tokenId: BNB.native, value: toHex(parseEther(String(form.get("value")))) });
-              await look();
-            })
-          }
-        >
-          <h2>Add funds to the pool</h2>
-          <p>
-            Deposits are public and checked before they can be spent. Minimum {bnb(BNB.minDeposit)}. Deposit more than one invoice,
-            and before you need it.
-          </p>
-          <label>
-            Amount in BNB
-            <input name="value" required inputMode="decimal" pattern="\d+(\.\d{1,18})?" />
-          </label>
-          <button className="quiet" disabled={!!task.busy}>
-            Deposit
-          </button>
-        </form>
-      )}
+      {looked && <Deposit wallet={wallet} after={look} />}
       <TaskStatus task={task} />
     </>
   );

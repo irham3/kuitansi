@@ -26,10 +26,13 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
           <li>
             <a href="#/request">Write the invoice</a>: your name, the job and an amount in BNB.
           </li>
-          <li>Connect the wallet that gets the money. The first time, register it with the pool. That costs a network fee.</li>
-          <li>Press Create payment link and send the link to your client.</li>
+          <li>Connect the wallet that gets the money. The first time, register it with the pool. Your wallet asks for two approvals and you pay the network fee.</li>
+          <li>Press Create payment link and send the link to your client. They can pay it for 7 days. After that, make a new one.</li>
           <li>Download a sealed backup. The secret that collects the payment is only in your browser.</li>
-          <li>Come back to the same page and press Check for funds. From there you can save a receipt or withdraw.</li>
+          <li>
+            Open <a href="#/account">Account</a> at any time and connect the same wallet. It lists your invoices, what was paid and your balance. From there you can save a receipt or
+            withdraw.
+          </li>
         </ol>
         <p>Without a wallet you can still make a draft link. Your client can read a draft, but cannot pay it.</p>
       </>
@@ -43,11 +46,15 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
         <ol>
           <li>Open the link and connect the wallet you pay from.</li>
           <li>Press Find my funds in the pool. If there is no approved deposit, add one of at least 0.02 BNB.</li>
-          <li>Wait for 0xbow to approve the deposit. This usually takes under an hour and can take 7 days.</li>
+          <li>Wait for 0xbow to approve the deposit. This usually takes under an hour and can take 7 days. You can close the page and come back with the same wallet.</li>
           <li>Prepare the payment. Your device makes the proof, then you see the relayer's fee.</li>
           <li>Press Pay privately and download the receipt.</li>
         </ol>
-        <p>Deposit more than the invoice, and before you need it. The deposit is public, so a matching sum is a hint.</p>
+        <p>Deposit more than the invoice, and before you need it. The deposit is public, so a matching sum is a hint. You can also deposit from <a href="#/account">Account</a> before you have an invoice.</p>
+        <p>
+          An invoice link runs out 7 days after it was made. The deposit does not. If approval took longer, ask for a new link and pay it from the same deposit. If a deposit is refused or
+          you change your mind while it waits, press Take it back on the account page. That sends it to your own wallet in public.
+        </p>
       </>
     ),
   },
@@ -113,7 +120,8 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <p>
         Invoice secrets sit unencrypted in this browser. If you clear site data without a backup, payments to those invoices are stranded. The backup file is sealed with a
-        passphrase of 12 characters or more. Restore it on another device from the invoice page.
+        passphrase of 12 characters or more. Restore it on another device from <a href="#/account">Account</a>. The names and jobs you typed are not in the file, only the amounts and the secrets. Your own deposits need no
+        backup: the same wallet finds them again.
       </p>
     ),
   },
@@ -126,6 +134,7 @@ const parts: { id: string; title: string; body: ReactNode }[] = [
         <li>The code is not audited. Use small amounts.</li>
         <li>The pool is young. Matching amounts and timing can point to who paid.</li>
         <li>Two payees paid from one deposit can compare receipts and learn that they share a client. The app warns the client first.</li>
+        <li>An invoice link can be paid for 7 days. This limit comes from the pool's SDK.</li>
         <li>BNB is the only token.</li>
       </ul>
     ),

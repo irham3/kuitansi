@@ -24,6 +24,9 @@ export async function fetchRelayer(): Promise<RelayerInfo> {
   return relayerInfoFromDetails({ url: BNB.relayerUrl, name: "0xbow relayer" }, await response.json());
 }
 
+/** The SDK opens no session without a relayer, but a wallet can deposit, read its balance and take funds back while it is away. */
+export const absentRelayer: RelayerInfo = { url: BNB.relayerUrl, name: "0xbow relayer", chainId: BNB.chainId, chainType: "evm", status: "active", ...BNB.relayer };
+
 // The SDK's only default, ipfs.io, now answers 429. Artifacts are checked
 // against the manifest digests, so the gateway does not need to be trusted.
 const CIRCUIT_GATEWAYS = ["https://ipfs.filebase.io/ipfs", "https://gateway.pinata.cloud/ipfs"];

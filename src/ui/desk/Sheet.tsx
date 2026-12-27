@@ -63,10 +63,11 @@ export function AmountInput({ value, onChange, ...rest }: AmountProps) {
   );
 }
 
-export function Amount({ value }: { value: string }) {
+/** `own` is for a sum the client never sees, so it is not in blue. */
+export function Amount({ value, own }: { value: string; own?: string }) {
   return (
-    <div className="amount">
-      <span>Amount</span>
+    <div className={own ? "amount own" : "amount"}>
+      <span>{own ?? "Amount"}</span>
       <span className={sizeOf(value)}>
         <strong>{value}</strong>
         <b>BNB</b>
