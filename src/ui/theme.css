@@ -272,7 +272,7 @@ code.link { align-self: stretch; padding: 13px 14px; border-radius: 7px; backgro
 
 .docs { display: grid; grid-template-columns: 210px minmax(0, 44em); gap: clamp(32px, 7vw, 110px); padding: 108px var(--pad) 96px; }
 .docs nav { position: sticky; top: 96px; align-self: start; display: grid; }
-.docs nav a { display: flex; align-items: center; min-height: 40px; color: var(--soft); text-decoration: none; }
+.docs nav a { display: flex; align-items: center; min-height: 44px; color: var(--soft); text-decoration: none; }
 .docs nav a:hover { color: var(--ink); text-decoration: underline; }
 .docs section { margin-top: 16px; padding-top: 40px; }
 .docs h2 { margin-bottom: 14px; font-size: 30px; }

@@ -69,14 +69,14 @@ export default function Request({ code }: { code: string }) {
 
   const written = draft.from.trim() !== "" && /[1-9]/.test(draft.amount);
   const next = made
-    ? "Now send the link to your client. When they pay, the money shows up in Account."
+    ? "Last step: send the link to your client. When they pay, the money shows up in Account."
     : !written
-      ? "Start on the paper: your name, the job and the amount. Your wallet address will not be on it."
+      ? "Step 1 of 4: fill in the paper with your name, the job and the amount. Your wallet address will not be on it."
       : wallet?.registered
-        ? "The invoice is ready. Create the link your client pays with."
+        ? "Step 4 of 4: create the link your client pays with."
         : wallet
-          ? "Next, register your wallet once. Then you can create the link."
-          : "Next, connect the wallet that gets the money. Then you can create the link.";
+          ? "Step 3 of 4: register your wallet, once only. It costs a small network fee."
+          : "Step 2 of 4: connect the wallet that gets the money.";
 
   return (
     <Workbench

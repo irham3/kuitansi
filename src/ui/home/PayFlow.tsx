@@ -11,7 +11,7 @@ function stepsFor(funded: boolean) {
     ["Connect a wallet", "Your client's own wallet", true],
     ["Put BNB in the pool", funded ? "Done earlier" : "In public, so more than the invoice", funded],
     ["Wait for approval", funded ? "Approved by 0xbow" : "Usually under an hour, up to 7 days", funded],
-    ["Pay privately", funded ? "Sent by a relayer, not their wallet" : "Opens after approval", funded],
+    ["Pay privately", funded ? "Sent by a relayer, a service that stands in for their wallet" : "Opens after approval", funded],
   ] as const;
 }
 
@@ -23,7 +23,7 @@ export function PayFlow({ invoice }: { invoice: InvoiceText }) {
       <div className="intro">
         <h2>Your client opens a link and pays from a shared pool</h2>
         <p>
-          The pool is <img src="/brand/partners/privacypools-logo.svg" alt="" width="22" height="22" /> Privacy Pools v2 by 0xbow.
+          The pool is <img src="/brand/partners/privacypools-logo.svg" alt="" width="22" height="22" /> Privacy Pools v2 by 0xbow. The money waits there under your own keys, and Kuitansi never holds it.
         </p>
       </div>
       <div className="stage">

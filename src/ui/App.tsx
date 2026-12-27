@@ -118,7 +118,7 @@ export default function App() {
           </p>
           <p>
             Uses
-            <a href="https://docs.privacypools.com">
+            <a href="https://docs.privacypools.com/deployments/bnb">
               <img src="/brand/partners/privacypools-logo-dark.svg" alt="" width="30" height="30" />
               Privacy Pools v2
             </a>

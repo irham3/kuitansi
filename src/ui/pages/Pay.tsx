@@ -124,8 +124,14 @@ function paidRows(route: Route): CardRow[] {
 const paidInk = { text: "PAID" };
 
 const receiptKeyOf = (address: string, invoice: OpenInvoice) => `kuitansi-paid-${address.toLowerCase()}-${invoice.request}`;
-/** True when any wallet on this browser paid the invoice. */
-const paidHere = (invoice: OpenInvoice) => Object.keys(localStorage).some((key) => key.startsWith("kuitansi-paid-") && key.endsWith(`-${invoice.request}`));
+const routeSchema = z.enum(["relayer", "wallet", "unknown"]);
+const routeKeyOf = (receiptKey: string) => receiptKey.replace("kuitansi-paid-", "kuitansi-route-");
+const routeOf = (receiptKey: string): Route => recall(routeKeyOf(receiptKey), routeSchema) ?? "unknown";
+/** How a wallet on this browser paid the invoice, or null when none did. */
+function paidHere(invoice: OpenInvoice): Route | null {
+  const receiptKey = Object.keys(localStorage).find((key) => key.startsWith("kuitansi-paid-") && key.endsWith(`-${invoice.request}`));
+  return receiptKey ? routeOf(receiptKey) : null;
+}
 
 /** A sum to deposit: the pool's smallest, or the need rounded up to four decimals. */
 function sumToAdd(needed: bigint): bigint {
@@ -135,7 +141,7 @@ function sumToAdd(needed: bigint): bigint {
 }
 
 function Bill({ invoice }: { invoice: OpenInvoice }) {
-  const [route, setRoute] = useState<Route | null>(null);
+  const [route, setRoute] = useState<Route | null>(() => paidHere(invoice));
   const expired = isExpired(invoice.payment);
   return (
     <Workbench
@@ -166,14 +172,14 @@ function Bill({ invoice }: { invoice: OpenInvoice }) {
           This link ran out{invoice.payment.expiresAt && ` on ${day(invoice.payment.expiresAt)}`}. Ask {invoice.from} for a new one. Funds you already put in the pool are still yours and can pay it.
         </p>
       )}
-      <Connect why={paidHere(invoice) ? "This invoice was paid from this browser. Connect the same wallet to get the receipt." : "Connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key."}>
+      <Connect why={route ? "This invoice was paid from this browser. Connect the same wallet to get the receipt." : "Step 1 of 4: connect the wallet you pay from. The person you pay will not learn its address. Kuitansi never asks for its secret phrase or private key."}>
         {(wallet) => <Counter wallet={wallet} invoice={invoice} onPaid={setRoute} />}
       </Connect>
     </Workbench>
   );
 }
 
-const triesSchema = z.array(z.object({ at: z.number(), route: z.enum(["relayer", "wallet"]), receipt: receiptSchema }));
+const triesSchema = z.array(z.object({ at: z.number(), route: z.enum(["relayer", "wallet"]), from: z.string(), receipt: receiptSchema }));
 type Tries = z.infer<typeof triesSchema>;
 /** Stands in a receipt until the transaction is known. */
 const NO_HASH = "0x0";
@@ -207,7 +213,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const tries = () => recall(triesKey, triesSchema) ?? [];
   const [waiting, setWaiting] = useState(() => receipt === null && tries().length > 0);
   const [lapsed, setLapsed] = useState(false);
-  const [route, setRoute] = useState<Route>("unknown");
+  const [route, setRoute] = useState<Route>(() => routeOf(receiptKey));
   useEffect(() => {
     if (receipt) onPaid(route);
   }, [receipt, route, onPaid]);
@@ -217,6 +223,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   const finish = (paid: Receipt, by: Route) => {
     try {
       keep(receiptKey, paid);
+      keep(routeKeyOf(receiptKey), by);
       localStorage.removeItem(triesKey);
     } catch (cause) {
       // The payment is made. The receipt can still be downloaded from this page.
@@ -253,7 +260,13 @@ function Counter({ wallet, invoice, onPaid }: Props) {
     const fee = await estimateFee("transfer", amount).catch(() => 0n);
     const total = amount + withMargin(fee);
     setNeeded(total);
-    setChoice(chooseNote(notes.filter((n) => n.status === "ACTIVE"), invoice.from, total, book()));
+    const spendable = notes.filter((n) => n.status === "ACTIVE");
+    // A late payment can still arrive. The pool spends a deposit only once, so a retry from the same one can never pay twice.
+    const tried = new Set(tries().map((one) => one.from));
+    const held = spendable.filter((n) => tried.has(n.commitment));
+    const found = chooseNote(held.length > 0 ? held : spendable, invoice.from, total, book());
+    if (held.length > 0 && !found) throw new Plain("Your last payment did not arrive. It must be tried again from the same deposit, and the relayer's fee is too high for that now. Try again later.");
+    setChoice(found);
     setPrepared(null);
     setLooked(true);
   };
@@ -295,7 +308,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
       const before = tries();
       // Recorded before sending: a closed tab must not lose the warning, or offer to pay twice.
       keep(bookKey, recordPayment(book(), choice!.note.label, invoice.from));
-      keep(triesKey, [...before, { at: Date.now(), route: by, receipt: payerReceipt(ready, NO_HASH, invoice.memo) }] satisfies Tries);
+      keep(triesKey, [...before, { at: Date.now(), route: by, from: choice!.note.commitment, receipt: payerReceipt(ready, NO_HASH, invoice.memo) }] satisfies Tries);
       const forget = () => keep(triesKey, before);
       const result = await (viaRelayer ? wallet.session.relayTransfer(ready.relayOptions[0]!) : wallet.session.executeTransfer(ready.executeOptions)).catch((cause: unknown) => {
         if (wasDeclined(cause)) {
@@ -312,6 +325,8 @@ function Counter({ wallet, invoice, onPaid }: Props) {
 
   const fee = prepared ? feeOf(prepared) : undefined;
 
+  // A retry is recorded under this name already, which is no reason to warn.
+  const linkedTo = (choice?.linkedTo ?? []).filter((name) => !lapsed || name !== invoice.from.toLowerCase());
   const onTheWay = pending.some((note) => BigInt(note.value) >= needed);
 
   if (receipt) {
@@ -338,6 +353,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
   return (
     <>
       <section className="panel">
+        {looked && <h2>{choice ? "Step 4 of 4: pay" : onTheWay ? "Step 3 of 4: wait for approval" : "Step 2 of 4: put BNB in the pool"}</h2>}
         {lapsed && <p className="warn">Your last payment did not arrive, and its money is still yours. You can pay again.</p>}
         {pending.length > 0 && (
           <p className="warn">
@@ -346,7 +362,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
           </p>
         )}
         {pending.map((note) => note.txHash && <TxLink key={note.commitment} hash={note.txHash} />)}
-        {looked && !choice && !onTheWay && <p className="warn">No approved deposit covers this yet. Add {bnb(sumToAdd(needed))} or more below. That covers the invoice and the relayer's fee, and the rest stays yours.</p>}
+        {looked && !choice && !onTheWay && <p className="warn">You have no approved deposit that covers this yet. Add {bnb(sumToAdd(needed))} or more below{sumToAdd(needed) === BNB.minDeposit && ", the smallest deposit the pool takes"}. It pays the invoice and the fee for sending it, and the rest stays yours.</p>}
         {!choice && (
           <button type="button" className={looked ? "quiet" : "btn"} onClick={look} disabled={!!task.busy}>
             {looked ? "Check again" : "Find my funds in the pool"}
@@ -357,14 +373,15 @@ function Counter({ wallet, invoice, onPaid }: Props) {
             <p>
               Paying from the {bnb(choice.note.value)} you have ready in the pool. What is left stays yours.
             </p>
-            {choice.linkedTo.length > 0 ? (
+            {linkedTo.length > 0 ? (
               <p className="warn">
-                Privacy warning: this deposit already paid {choice.linkedTo.join(", ")}. Whoever got that payment can compare
+                Privacy warning: this deposit already paid {linkedTo.join(", ")}. Whoever got that payment can compare
                 receipts with this one and learn you paid both, even if the names match. A fresh deposit avoids this.
               </p>
             ) : (
               <p>You have not paid anyone else from it on this browser.</p>
             )}
+            {!prepared && <p>First your device prepares the payment. Then you see the full cost and decide.</p>}
             {!prepared && (
               <button type="button" className="btn" onClick={prove} disabled={!!task.busy}>
                 Prepare payment
@@ -376,8 +393,8 @@ function Counter({ wallet, invoice, onPaid }: Props) {
           <>
             <p>
               {fee === undefined
-                ? "No relayer quoted a fee."
-                : `Relayer fee: ${formatEther(fee)} BNB. The relayer submits, so your wallet does not appear on chain.`}
+                ? "No relayer can send this right now. Try again in a few minutes, or send it from your wallet, which shows that you used the pool."
+                : `Total: ${bnb(amount + fee)}. That is the invoice plus ${bnb(fee)} for the relayer, a service that sends the payment so your wallet does not appear on chain. Once sent, it cannot be undone.`}
             </p>
             <button type="button" className="btn" onClick={() => send(true)} disabled={!!task.busy || fee === undefined}>
               Pay privately
@@ -389,7 +406,7 @@ function Counter({ wallet, invoice, onPaid }: Props) {
         )}
       </section>
 
-      {looked && (choice ? choice.linkedTo.length > 0 : !onTheWay) && <Deposit wallet={wallet} after={look} />}
+      {looked && (choice ? linkedTo.length > 0 : !onTheWay) && <Deposit wallet={wallet} main={!choice} after={look} />}
       <TaskStatus task={task} />
     </>
   );

@@ -22,11 +22,12 @@ const states: Record<string, string> = {
 interface Props {
   wallet: Connected;
   notes: Note[];
+  tooSmall: bigint;
   after: () => Promise<void>;
 }
 
 /** Every sum the wallet holds in the pool, and what can be done with it. */
-export function Funds({ wallet, notes, after }: Props) {
+export function Funds({ wallet, notes, tooSmall, after }: Props) {
   const task = useTask();
   const [to, setTo] = useState("");
 
@@ -71,28 +72,29 @@ export function Funds({ wallet, notes, after }: Props) {
       );
     });
 
-  const ready = notes.some((note) => note.status === "ACTIVE");
+  const canLeave = (note: Note) => note.status === "ACTIVE" && BigInt(note.value) > tooSmall;
+  const ready = notes.some(canLeave);
   return (
     <>
       {ready && (
         <label>
-          Withdraw to this address (use one you have never used)
+          Withdraw to a wallet address you have never used
           <input value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} aria-describedby="to-hint" />
         </label>
       )}
       {ready && (
         <p className="empty" id="to-hint">
-          {isAddress(to) ? "Withdrawals are public." : "Enter a wallet address to enable Withdraw."}
+          {isAddress(to) ? "Withdrawals are public. You see the fee and confirm before anything is sent." : "Enter a wallet address, then press Withdraw."}
         </p>
       )}
       <ul className="rows">
         {notes.map((note) => (
           <li key={note.commitment}>
             <span className="figure">{bnb(note.value)}</span>
-            <span>{states[note.status]}</span>
+            <span>{note.status === "ACTIVE" && !canLeave(note) ? "Small change left over from a fee. Moving it costs more than it holds, so you are done here" : states[note.status]}</span>
             {note.txHash && <TxLink hash={note.txHash} />}
-            {note.status === "ACTIVE" && (
-              <button type="button" className="quiet" disabled={!isAddress(to) || !!task.busy} onClick={() => withdraw(note)}>
+            {canLeave(note) && (
+              <button type="button" className="btn" disabled={!isAddress(to) || !!task.busy} onClick={() => withdraw(note)}>
                 Withdraw
               </button>
             )}

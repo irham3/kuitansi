@@ -1,6 +1,8 @@
 import type { Note, PoolSession } from "@0xbow/privacy-pools-v2-sdk";
 import { useEffect, useEffectEvent, useState } from "react";
+import { parseEther } from "viem";
 import { isBnb } from "../pool/bnb";
+import { estimateFee, withMargin } from "../pool/relay";
 import { useLive } from "./useLive";
 import { useTask } from "./useTask";
 import type { Connected } from "./wallet";
@@ -12,20 +14,36 @@ export interface Account {
   /** The payment behind each paid invoice, kept after the money is withdrawn. */
   paidBy: (request: PaymentRecord) => Note | undefined;
   requests: PaymentRecord[];
+  /** A sum up to this size costs more to withdraw than it holds. */
+  tooSmall: bigint;
   /** When BNB Chain was last asked. Null while only this browser's own record is shown. */
   readAt: Date | null;
+}
+
+/** Only sums under this can be smaller than a relayer's fee, so only they need a quote. */
+const CHANGE = parseEther("0.001");
+
+async function smallestWorthMoving(notes: Note[]): Promise<bigint> {
+  const change = notes.find((note) => note.status === "ACTIVE" && BigInt(note.value) < CHANGE);
+  if (!change) return 0n;
+  return estimateFee("receive", BigInt(change.value)).then(withMargin, (cause: unknown) => {
+    console.warn("No fee quote, so small sums keep their button", cause);
+    return 0n;
+  });
 }
 
 const held = new Set<string>(["ACTIVE", "PENDING", "REJECTED", "EXIT_PENDING"]);
 
 async function open(session: PoolSession, readAt: Date | null): Promise<Account> {
   const { notes, paymentRequests = [] } = await session.exportAccount();
+  const mine = notes.filter((note) => held.has(note.status) && isBnb(note.tokenId));
   return {
+    tooSmall: readAt ? await smallestWorthMoving(mine) : 0n,
     paidBy: ({ noteAddressHashes }) =>
       notes
         .filter((note) => noteAddressHashes.includes(note.noteAddressHash) && note.txHash && BigInt(note.value) > 0n)
         .reduce<Note | undefined>((most, note) => (most && BigInt(most.value) >= BigInt(note.value) ? most : note), undefined),
-    notes: notes.filter((note) => held.has(note.status) && isBnb(note.tokenId)),
+    notes: mine,
     requests: [...paymentRequests].sort((a, b) => Number(BigInt(b.createdAt) - BigInt(a.createdAt))),
     readAt,
   };

@@ -57,9 +57,9 @@ function Invoices({ address, requests, paidBy }: { address: string; requests: Pa
           );
         })}
       </ul>
-      {requests.some((request) => paidBy?.(request)) && <p className="aside">A receipt proves one payment and names your wallet. Give it only to someone who may know it.</p>}
+      {requests.some((request) => paidBy?.(request)) && <p className="aside">This receipt names your wallet, so give it to your accountant and not to a client. Your client has a receipt of the same payment that does not name it.</p>}
       <TaskStatus task={task} />
-      <a className="quiet" href="#/request">
+      <a className={requests.length === 0 ? "btn" : "quiet"} href="#/request">
         Write an invoice
       </a>
     </section>
@@ -100,8 +100,8 @@ export default function Account() {
             <section className="panel">
               <h2>In the pool</h2>
               {account && notes.length === 0 && <p className="empty">Nothing here yet. Paid invoices and your own deposits show up in this list.</p>}
-              <Funds wallet={connected} notes={notes} after={refresh} />
-              <button type="button" className="btn" onClick={refresh} disabled={!!task.busy}>
+              <Funds wallet={connected} notes={notes} tooSmall={account?.tooSmall ?? 0n} after={refresh} />
+              <button type="button" className="quiet" onClick={refresh} disabled={!!task.busy}>
                 Check again
               </button>
               {account?.readAt && <p className="aside">Read from BNB Chain at {clock(account.readAt)}. This page reads again every minute.</p>}

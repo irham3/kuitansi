@@ -24,7 +24,7 @@ export function SaveBackup({ wallet }: { wallet: Connected }) {
         action={(form) =>
           void task.run("Sealing the backup", async () => {
             download("kuitansi-backup.json", await wallet.session.exportAccountSealed(String(form.get("passphrase"))));
-            return "Backup downloaded. Keep the passphrase somewhere else.";
+            return "Backup downloaded. Keep the passphrase somewhere else. Nobody can reset it.";
           })
         }
       >

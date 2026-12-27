@@ -27,3 +27,6 @@ export function explain(cause: unknown): string {
 }
 
 export const wasDeclined = (cause: unknown): boolean => explain(cause) === DECLINED;
+
+/** The page already tells the whole story, so the console stays quiet. */
+export const isExpected = (cause: unknown): boolean => (cause instanceof Plain && cause.cause === undefined) || wasDeclined(cause);

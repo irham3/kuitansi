@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { explain } from "./explain";
+import { explain, isExpected } from "./explain";
 import { releaseSent } from "./sent";
 
 let working = 0;
@@ -19,7 +19,7 @@ export function useTask() {
     try {
       setDone((await task()) ?? "");
     } catch (cause) {
-      console.error(cause);
+      if (!isExpected(cause)) console.error(cause);
       setError(explain(cause));
     } finally {
       working--;
